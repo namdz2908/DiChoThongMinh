@@ -36,3 +36,18 @@ export class SendVerificationCodeDto {
     @IsNotEmpty()
     email!: string;
 }
+
+export class VerifyEmailDto {
+    @IsString()
+    @IsNotEmpty()
+    email!: string;
+}
+
+export class ChangePasswordDto {
+    @IsString()
+    @IsNotEmpty()
+    email!: string;
+
+    @IsNotEmpty()
+    newPassword!: string;
+}
