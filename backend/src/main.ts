@@ -5,7 +5,12 @@ import { ValidationPipe } from '@nestjs/common/pipes/validation.pipe';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('it4788');
-  app.useGlobalPipes(new ValidationPipe()); // Kích hoạt ValidationPipe toàn cục để tự động validate các DTO
+  app.useGlobalPipes(new ValidationPipe(
+    {
+      whitelist: true, // Loại bỏ các thuộc tính không có trong DTO
+      forbidNonWhitelisted: true, // Ném lỗi nếu có thuộc tính không có trong DTO
+    }
+  )); // Kích hoạt ValidationPipe toàn cục để tự động validate các DTO
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
