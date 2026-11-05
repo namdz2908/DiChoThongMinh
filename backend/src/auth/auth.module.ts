@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 // import { UsersModule } from '@/modules/users/users.module';
 import { PassportModule } from '@nestjs/passport';
+import { MailModule } from 'src/mail/mail.module';
 // import { LocalStrategy } from './passport/local.strategy';
 // import { JwtStrategy } from './passport/jwt.strategy';
 
@@ -29,6 +30,7 @@ import { PassportModule } from '@nestjs/passport';
       },
       inject: [ConfigService],
     }),
+    MailModule,
   ],
   controllers: [AuthController],
   providers: [AuthService],

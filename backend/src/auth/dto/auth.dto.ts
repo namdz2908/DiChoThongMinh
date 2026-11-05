@@ -3,6 +3,7 @@ import {
     IsEmail,
     IsNotEmpty,
     IsString,
+    Matches,
     MaxLength,
     MinLength,
 } from "class-validator";
@@ -67,6 +68,11 @@ export class VerifyEmailDto {
     @IsEmail({}, { message: 'email không đúng định dạng' })
     @IsNotEmpty({ message: 'email không được để trống' })
     email!: string;
+
+    @IsString()
+    @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+    @Matches(/^\d{6}$/, { message: 'code phải gồm đúng 6 chữ số' })
+    code!: string;
 }
 
 export class ChangePasswordDto {
