@@ -1,0 +1,122 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNumberString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { PaginationDto } from '../../common/dto/pagination.dto';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export enum MealTypeInput {
+  BREAKFAST = 'BREAKFAST',
+  LUNCH = 'LUNCH',
+  DINNER = 'DINNER',
+}
+
+export enum MealPlanStatusInput {
+  PLANNED = 'PLANNED',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
+
+export class MealPlanItemDto {
+  @IsOptional()
+  @IsUUID()
+  foodId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  recipeId?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  servings?: string | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  note?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+export class CreateMealPlanDto {
+  @IsDateString({ strict: true })
+  plannedDate!: string;
+
+  @IsEnum(MealTypeInput)
+  mealPeriod!: MealTypeInput;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MealPlanItemDto)
+  items!: MealPlanItemDto[];
+}
+
+export class UpdateMealPlanDto {
+  @IsOptional()
+  @IsDateString({ strict: true })
+  plannedDate?: string;
+
+  @IsOptional()
+  @IsEnum(MealTypeInput)
+  mealPeriod?: MealTypeInput;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MealPlanItemDto)
+  items?: MealPlanItemDto[];
+}
+
+export class MealPlanQueryDto extends PaginationDto {
+  @IsDateString({ strict: true })
+  from!: string;
+
+  @IsDateString({ strict: true })
+  to!: string;
+
+  @IsOptional()
+  @IsEnum(MealPlanStatusInput)
+  status?: MealPlanStatusInput;
+}
+
+export class MealPlanTransitionDto {
+  @IsEnum(MealPlanStatusInput)
+  status!: MealPlanStatusInput;
+}
+
+export class ShoppingSuggestionDto {
+  @IsDateString({ strict: true })
+  from!: string;
+
+  @IsDateString({ strict: true })
+  to!: string;
+}
