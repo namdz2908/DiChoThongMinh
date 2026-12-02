@@ -23,6 +23,17 @@ import { JwtStrategy } from './strategies/jwt.strategy';
             'JWT_ACCESS_TOKEN_EXPIRATION must be a positive number of seconds',
           );
         }
+        const refreshTokenExpiration = Number(
+          configService.getOrThrow<string>('JWT_REFRESH_TOKEN_EXPIRATION'),
+        );
+        if (
+          !Number.isSafeInteger(refreshTokenExpiration) ||
+          refreshTokenExpiration <= 0
+        ) {
+          throw new Error(
+            'JWT_REFRESH_TOKEN_EXPIRATION must be a positive number of seconds',
+          );
+        }
         return {
           secret: configService.getOrThrow<string>('JWT_ACCESS_TOKEN_SECRET'),
           signOptions: { expiresIn },

@@ -45,12 +45,14 @@ export class LoginDto {
 export class LogoutDto {
     @IsString()
     @IsNotEmpty({ message: 'refreshToken không được để trống' })
+    @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'refreshToken không hợp lệ' })
     refreshToken!: string;
 }
 
 export class RefreshTokenDto {
     @IsString()
     @IsNotEmpty({ message: 'refreshToken không được để trống' })
+    @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'refreshToken không hợp lệ' })
     refreshToken!: string;
 }
 

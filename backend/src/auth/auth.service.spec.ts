@@ -1,6 +1,9 @@
 jest.mock('@nestjs/jwt', () => ({
   JwtService: class JwtService {},
 }));
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {},
+}));
 jest.mock('../database/prisma.service', () => ({
   PrismaService: class PrismaService {},
 }));
@@ -13,8 +16,10 @@ import { AuthService } from './auth.service';
 import { PrismaService } from '../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { hashPasswordHelper } from '../common/utils/hashPassword';
+import { createHash } from 'node:crypto';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -22,6 +27,12 @@ describe('AuthService', () => {
     user: {
       findFirst: jest.Mock;
     };
+    authRefreshToken: {
+      create: jest.Mock;
+      findUnique: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    $transaction: jest.Mock;
   };
   let jwtService: {
     signAsync: jest.Mock;
@@ -32,9 +43,25 @@ describe('AuthService', () => {
       user: {
         findFirst: jest.fn(),
       },
+      authRefreshToken: {
+        create: jest.fn().mockResolvedValue({}),
+        findUnique: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      $transaction: jest.fn((callback) =>
+        callback({
+          authRefreshToken: {
+            create: prisma.authRefreshToken.create,
+            updateMany: prisma.authRefreshToken.updateMany,
+          },
+        }),
+      ),
     };
     jwtService = {
       signAsync: jest.fn().mockResolvedValue('signed-access-token'),
+    };
+    const configService = {
+      getOrThrow: jest.fn().mockReturnValue('2592000'),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -43,6 +70,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: MailService, useValue: {} },
         { provide: JwtService, useValue: jwtService },
+        { provide: ConfigService, useValue: configService },
       ],
     }).compile();
 
@@ -64,13 +92,14 @@ describe('AuthService', () => {
       isActive: true,
     });
 
-    await expect(
-      service.login({
-        email: ' Person@Example.com ',
-        password: 'correct-password',
-      }),
-    ).resolves.toEqual({
+    const result = await service.login({
+      email: ' Person@Example.com ',
+      password: 'correct-password',
+    });
+
+    expect(result).toEqual({
       accessToken: 'signed-access-token',
+      refreshToken: expect.any(String),
       tokenType: 'Bearer',
       user: {
         id: 'user-id',
@@ -82,6 +111,13 @@ describe('AuthService', () => {
       sub: 'user-id',
       email: 'person@example.com',
     });
+    const [createRefreshTokenCall] = prisma.authRefreshToken.create.mock.calls;
+    expect(createRefreshTokenCall[0].data.userId).toBe('user-id');
+    expect(createRefreshTokenCall[0].data.tokenHash).toBe(
+      createHash('sha256')
+        .update(result.refreshToken)
+        .digest('hex'),
+    );
   });
 
   it('rejects invalid credentials without distinguishing an unknown email', async () => {
@@ -142,5 +178,108 @@ describe('AuthService', () => {
       service.login({ email: 'person@example.com', password: 'correct-password' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(jwtService.signAsync).not.toHaveBeenCalled();
+  });
+
+  it('rotates a valid refresh token and persists only its hash', async () => {
+    const currentRefreshToken = 'current-refresh-token';
+    const now = new Date();
+    prisma.authRefreshToken.findUnique.mockResolvedValue({
+      id: 'stored-token-id',
+      revokedAt: null,
+      expiresAt: new Date(now.getTime() + 60_000),
+      user: {
+        id: 'user-id',
+        email: 'person@example.com',
+        emailVerifiedAt: new Date(),
+        isActive: true,
+      },
+    });
+
+    const result = await service.refreshToken({
+      refreshToken: currentRefreshToken,
+    });
+
+    expect(result).toEqual({
+      accessToken: 'signed-access-token',
+      refreshToken: expect.any(String),
+      tokenType: 'Bearer',
+    });
+    expect(result.refreshToken).not.toBe(currentRefreshToken);
+    expect(prisma.authRefreshToken.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tokenHash: createHash('sha256')
+            .update(currentRefreshToken)
+            .digest('hex'),
+        },
+      }),
+    );
+    expect(prisma.authRefreshToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'stored-token-id',
+          revokedAt: null,
+        }),
+      }),
+    );
+    const [createNextTokenCall] = prisma.authRefreshToken.create.mock.calls;
+    expect(createNextTokenCall[0].data.userId).toBe('user-id');
+    expect(createNextTokenCall[0].data.tokenHash).toBe(
+      createHash('sha256').update(result.refreshToken).digest('hex'),
+    );
+    expect(createNextTokenCall[0].data.tokenHash).not.toBe(result.refreshToken);
+  });
+
+  it('rejects an expired refresh token', async () => {
+    prisma.authRefreshToken.findUnique.mockResolvedValue({
+      id: 'expired-token-id',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() - 1_000),
+      user: {
+        id: 'user-id',
+        email: 'person@example.com',
+        emailVerifiedAt: new Date(),
+        isActive: true,
+      },
+    });
+
+    await expect(
+      service.refreshToken({ refreshToken: 'expired-refresh-token' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a revoked refresh token', async () => {
+    prisma.authRefreshToken.findUnique.mockResolvedValue({
+      id: 'revoked-token-id',
+      revokedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      user: {
+        id: 'user-id',
+        email: 'person@example.com',
+        emailVerifiedAt: new Date(),
+        isActive: true,
+      },
+    });
+
+    await expect(
+      service.refreshToken({ refreshToken: 'revoked-refresh-token' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('revokes an active refresh token on logout', async () => {
+    const refreshToken = 'logout-refresh-token';
+
+    await expect(service.logout({ refreshToken })).resolves.toEqual({
+      message: 'Logout successful',
+    });
+    expect(prisma.authRefreshToken.updateMany).toHaveBeenCalledWith({
+      where: {
+        tokenHash: createHash('sha256').update(refreshToken).digest('hex'),
+        revokedAt: null,
+      },
+      data: { revokedAt: expect.any(Date) },
+    });
   });
 });
