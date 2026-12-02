@@ -123,6 +123,23 @@ describe('GroupsService', () => {
     );
   });
 
+  it('rejects adding a user who already belongs to a group', async () => {
+    transaction.groupMember.findMany.mockResolvedValue([
+      { groupId: 'group-id', role: GroupMemberRole.LEADER },
+    ]);
+    transaction.user.findMany.mockResolvedValue([
+      { id: 'member-id', isActive: true },
+    ]);
+    transaction.groupMember.findFirst.mockResolvedValue({
+      groupId: 'another-group',
+    });
+
+    await expect(
+      service.addMember('leader-id', { username: 'member' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.groupMember.create).not.toHaveBeenCalled();
+  });
+
   it('removes a member only from the leader’s own group', async () => {
     transaction.groupMember.findMany.mockResolvedValue([
       { groupId: 'group-id', role: GroupMemberRole.LEADER },
@@ -186,6 +203,36 @@ describe('GroupsService', () => {
       expect.objectContaining({
         data: { role: GroupMemberRole.LEADER },
       }),
+    );
+  });
+
+  it('returns members only after confirming the requester belongs to the group', async () => {
+    const membership = {
+      groupId: 'group-id',
+      group: { name: 'Nhà mình' },
+    };
+    const members = [
+      {
+        role: GroupMemberRole.LEADER,
+        user: { id: 'leader-id', username: 'leader' },
+      },
+    ];
+    prisma.groupMember.findMany
+      .mockResolvedValueOnce([membership])
+      .mockResolvedValueOnce(members);
+
+    await expect(service.getMembers('leader-id')).resolves.toEqual({
+      groupId: 'group-id',
+      name: 'Nhà mình',
+      members,
+    });
+    expect(prisma.groupMember.findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ where: { userId: 'leader-id' }, take: 2 }),
+    );
+    expect(prisma.groupMember.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ where: { groupId: 'group-id' } }),
     );
   });
 });

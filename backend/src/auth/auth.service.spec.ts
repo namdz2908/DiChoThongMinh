@@ -17,22 +17,38 @@ import { PrismaService } from '../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
-import { hashPasswordHelper } from '../common/utils/hashPassword';
+import {
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  comparePasswordHelper,
+  hashPasswordHelper,
+} from '../common/utils/hashPassword';
 import { createHash } from 'node:crypto';
 
 describe('AuthService', () => {
   let service: AuthService;
   let prisma: {
     user: {
+      create: jest.Mock;
       findFirst: jest.Mock;
+      updateMany: jest.Mock;
     };
     authRefreshToken: {
       create: jest.Mock;
       findUnique: jest.Mock;
       updateMany: jest.Mock;
     };
+    emailVerificationToken: {
+      findFirst: jest.Mock;
+      updateMany: jest.Mock;
+    };
     $transaction: jest.Mock;
+  };
+  let mailService: {
+    sendVerificationEmail: jest.Mock;
   };
   let jwtService: {
     signAsync: jest.Mock;
@@ -41,21 +57,34 @@ describe('AuthService', () => {
   beforeEach(async () => {
     prisma = {
       user: {
+        create: jest.fn(),
         findFirst: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       authRefreshToken: {
         create: jest.fn().mockResolvedValue({}),
         findUnique: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      emailVerificationToken: {
+        findFirst: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       $transaction: jest.fn((callback) =>
         callback({
+          emailVerificationToken: {
+            updateMany: prisma.emailVerificationToken.updateMany,
+          },
           authRefreshToken: {
             create: prisma.authRefreshToken.create,
             updateMany: prisma.authRefreshToken.updateMany,
           },
+          user: { updateMany: prisma.user.updateMany },
         }),
       ),
+    };
+    mailService = {
+      sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
     };
     jwtService = {
       signAsync: jest.fn().mockResolvedValue('signed-access-token'),
@@ -68,7 +97,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prisma },
-        { provide: MailService, useValue: {} },
+        { provide: MailService, useValue: mailService },
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: configService },
       ],
@@ -79,6 +108,55 @@ describe('AuthService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('registers an inactive account and emails a six-digit verification code', async () => {
+    prisma.user.create.mockResolvedValue({
+      id: 'user-id',
+      email: 'person@example.com',
+      fullName: 'Test User',
+      emailVerifiedAt: null,
+    });
+
+    await expect(
+      service.register({
+        email: ' Person@Example.com ',
+        password: 'correct-password',
+        name: ' Test User ',
+      }),
+    ).resolves.toEqual({
+      id: 'user-id',
+      email: 'person@example.com',
+      fullName: 'Test User',
+      emailVerifiedAt: null,
+    });
+
+    const [createUserCall] = prisma.user.create.mock.calls;
+    expect(createUserCall[0].data).toEqual(
+      expect.objectContaining({
+        email: 'person@example.com',
+        fullName: 'Test User',
+        isActive: false,
+        passwordHash: expect.any(String),
+        verificationTokens: {
+          create: {
+            tokenHash: expect.any(String),
+            expiresAt: expect.any(Date),
+          },
+        },
+      }),
+    );
+
+    const [email, name, verificationCode] =
+      mailService.sendVerificationEmail.mock.calls[0];
+    expect([email, name]).toEqual(['person@example.com', 'Test User']);
+    expect(verificationCode).toMatch(/^\d{6}$/);
+    await expect(
+      comparePasswordHelper(
+        verificationCode,
+        createUserCall[0].data.verificationTokens.create.tokenHash,
+      ),
+    ).resolves.toBe(true);
   });
 
   it('authenticates a verified active user and returns a signed access token', async () => {
@@ -114,9 +192,7 @@ describe('AuthService', () => {
     const [createRefreshTokenCall] = prisma.authRefreshToken.create.mock.calls;
     expect(createRefreshTokenCall[0].data.userId).toBe('user-id');
     expect(createRefreshTokenCall[0].data.tokenHash).toBe(
-      createHash('sha256')
-        .update(result.refreshToken)
-        .digest('hex'),
+      createHash('sha256').update(result.refreshToken).digest('hex'),
     );
   });
 
@@ -124,7 +200,10 @@ describe('AuthService', () => {
     prisma.user.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.login({ email: 'missing@example.com', password: 'wrong-password' }),
+      service.login({
+        email: 'missing@example.com',
+        password: 'wrong-password',
+      }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(jwtService.signAsync).not.toHaveBeenCalled();
   });
@@ -141,7 +220,10 @@ describe('AuthService', () => {
     });
 
     await expect(
-      service.login({ email: 'person@example.com', password: 'wrong-password' }),
+      service.login({
+        email: 'person@example.com',
+        password: 'wrong-password',
+      }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(jwtService.signAsync).not.toHaveBeenCalled();
   });
@@ -158,7 +240,10 @@ describe('AuthService', () => {
     });
 
     await expect(
-      service.login({ email: 'person@example.com', password: 'correct-password' }),
+      service.login({
+        email: 'person@example.com',
+        password: 'correct-password',
+      }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(jwtService.signAsync).not.toHaveBeenCalled();
   });
@@ -175,7 +260,10 @@ describe('AuthService', () => {
     });
 
     await expect(
-      service.login({ email: 'person@example.com', password: 'correct-password' }),
+      service.login({
+        email: 'person@example.com',
+        password: 'correct-password',
+      }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(jwtService.signAsync).not.toHaveBeenCalled();
   });
@@ -261,10 +349,61 @@ describe('AuthService', () => {
         isActive: true,
       },
     });
-
     await expect(
       service.refreshToken({ refreshToken: 'revoked-refresh-token' }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('verifies an email by consuming the code and activating the account atomically', async () => {
+    prisma.user.findFirst.mockResolvedValue({
+      id: 'user-id',
+      emailVerifiedAt: null,
+    });
+    prisma.emailVerificationToken.findFirst.mockResolvedValue({
+      id: 'verification-token-id',
+      tokenHash: await hashPasswordHelper('042731'),
+    });
+
+    await expect(
+      service.verifyEmail({
+        email: ' Person@Example.com ',
+        code: '042731',
+      }),
+    ).resolves.toEqual({ message: 'Email xác thực thành công' });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.emailVerificationToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'verification-token-id',
+          consumedAt: null,
+        }),
+        data: { consumedAt: expect.any(Date) },
+      }),
+    );
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'user-id', emailVerifiedAt: null },
+      data: {
+        emailVerifiedAt: expect.any(Date),
+        isActive: true,
+      },
+    });
+  });
+
+  it('does not consume a verification code when it is incorrect', async () => {
+    prisma.user.findFirst.mockResolvedValue({
+      id: 'user-id',
+      emailVerifiedAt: null,
+    });
+    prisma.emailVerificationToken.findFirst.mockResolvedValue({
+      id: 'verification-token-id',
+      tokenHash: await hashPasswordHelper('042731'),
+    });
+
+    await expect(
+      service.verifyEmail({ email: 'person@example.com', code: '111111' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
