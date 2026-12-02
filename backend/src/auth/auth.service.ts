@@ -1,16 +1,27 @@
-import { BadRequestException, InternalServerErrorException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma.service';
-import { RegisterDto, VerifyEmailDto } from './dto/auth.dto';
-import { comparePasswordHelper, hashPasswordHelper } from 'src/common/utils/hashPassword';
+import {
+    BadRequestException,
+    ForbiddenException,
+    InternalServerErrorException,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../database/prisma.service';
+import { LoginDto, RegisterDto, VerifyEmailDto } from './dto/auth.dto';
+import {
+    comparePasswordHelper,
+    hashPasswordHelper,
+} from '../common/utils/hashPassword';
 import * as crypto from 'crypto';
-// import randomInt from 'node:crypto';
-import { MailService } from 'src/mail/mail.service';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class AuthService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly mailService: MailService,
+        private readonly jwtService: JwtService,
     ) { }
 
 
@@ -80,9 +91,51 @@ export class AuthService {
     }
 
 
-    async login(user: any) {
-        // Implement your login logic here
-        return { message: 'Login successful', user };
+    async login(loginDto: LoginDto) {
+        const normalizedEmail = loginDto.email.trim().toLowerCase();
+        const user = await this.prisma.user.findFirst({
+            where: {
+                email: {
+                    equals: normalizedEmail,
+                    mode: 'insensitive',
+                },
+            },
+            select: {
+                id: true,
+                email: true,
+                fullName: true,
+                passwordHash: true,
+                emailVerifiedAt: true,
+                isActive: true,
+            },
+        });
+
+        if (!user || !(await comparePasswordHelper(loginDto.password, user.passwordHash))) {
+            throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
+        }
+
+        if (!user.emailVerifiedAt) {
+            throw new ForbiddenException('Vui lòng xác minh email trước khi đăng nhập');
+        }
+
+        if (!user.isActive) {
+            throw new ForbiddenException('Tài khoản hiện không hoạt động');
+        }
+
+        const accessToken = await this.jwtService.signAsync({
+            sub: user.id,
+            email: user.email,
+        });
+
+        return {
+            accessToken,
+            tokenType: 'Bearer',
+            user: {
+                id: user.id,
+                email: user.email,
+                fullName: user.fullName,
+            },
+        };
     }
 
 

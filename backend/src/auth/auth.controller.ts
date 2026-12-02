@@ -1,10 +1,14 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
-// import { LocalAuthGuard } from './passport/local-auth.guard';
-// import { Public, ResponseMessage } from '@/decorators/customize';
-import { RegisterDto, LoginDto, LogoutDto, RefreshTokenDto, SendVerificationCodeDto, VerifyEmailDto, ChangePasswordDto } from './dto/auth.dto';
-// import { MailerService } from '@nestjs-modules/mailer';
-
+import {
+  ChangePasswordDto,
+  LoginDto,
+  LogoutDto,
+  RefreshTokenDto,
+  RegisterDto,
+  SendVerificationCodeDto,
+  VerifyEmailDto,
+} from './dto/auth.dto';
 
 @Controller('user')
 export class AuthController {
@@ -16,8 +20,8 @@ export class AuthController {
   }
 
   @Post('login')
-  Login(@Request() req) {
-    return this.authService.login(req.user);
+  handleLogin(@Body() loginDto: LoginDto) {
+    return this.authService.login(loginDto);
   }
 
   @Post('logout')
