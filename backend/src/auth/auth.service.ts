@@ -313,11 +313,6 @@ export class AuthService {
         return { message: 'Email xác thực thành công' };
     }
 
-    async changePassword(changePasswordDto: any) {
-        // Implement your change password logic here
-        return { message: 'Password changed', changePasswordDto };
-    }
-
     private async createRefreshToken(userId: string): Promise<string> {
         const refreshToken = this.generateRefreshToken();
         await this.prisma.authRefreshToken.create({

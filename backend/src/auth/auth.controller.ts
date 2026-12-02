@@ -1,7 +1,6 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
-  ChangePasswordDto,
   LoginDto,
   LogoutDto,
   RefreshTokenDto,
@@ -42,10 +41,5 @@ export class AuthController {
   @Post('verify-email')
   handleVerifyEmail(@Body() verifyEmailDto: VerifyEmailDto) {
     return this.authService.verifyEmail(verifyEmailDto);
-  }
-
-  @Post('change-password')
-  handleChangePassword(@Body() changePasswordDto: ChangePasswordDto) {
-    return this.authService.changePassword(changePasswordDto);
   }
 }

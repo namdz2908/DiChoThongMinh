@@ -22,7 +22,6 @@ describe('AuthController', () => {
             refreshToken: jest.fn(),
             sendVerificationCode: jest.fn(),
             verifyEmail: jest.fn(),
-            changePassword: jest.fn(),
           },
         },
       ],
