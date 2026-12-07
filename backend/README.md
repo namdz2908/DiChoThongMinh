@@ -1,3 +1,19 @@
+# Smart Grocery Backend
+
+Tài liệu bàn giao phần Category, Unit, Food và API Admin của Lê Kim Tính: [docs/CATALOG.md](docs/CATALOG.md).
+
+Đã triển khai CRUD Category, Unit, Food, API Admin, validation, phân quyền, seed và tích hợp ảnh Storage. Build, 22 test nghiệp vụ, 7 test HTTP và kiểm tra OpenAPI đã đạt trong lượt rà soát gần nhất. Xem [kết quả kiểm tra](docs/VERIFICATION.md) và [các việc còn lại](docs/CATALOG.md#10-các-việc-còn-lại-trước-khi-nghiệm-thu).
+
+Chạy lần đầu: `npm ci`; chỉ tạo `.env` từ `.env.example` nếu chưa có file. Bổ sung `DATABASE_URL`, cấu hình JWT và email trước khi chạy toàn ứng dụng. `PORT` và `DATABASE_URL` riêng lẻ chưa đủ; Auth hiện chưa cấp access token khi đăng nhập. Không commit `.env` hoặc thông tin đăng nhập thật.
+
+Sau khi cấu hình: `npm run db:generate`, `npm run build`, `npm run start:dev`. Chỉ chạy migration/seed khi đã xác nhận database development; đọc lưu ý về seed trong tài liệu bàn giao trước khi chạy với dữ liệu có sẵn. Kiểm thử CRUD/Storage thật vẫn đang chờ nghiệm thu.
+
+Swagger: `/it4788/docs`. Kiểm thử: `npm run test:catalog`, `npm run test:catalog:http`; sau build chạy thêm `npm run test:catalog:openapi`. Các test này không cần database thật; HTTP test dùng Prisma mock. Thao tác ảnh với dịch vụ thật cần cấu hình Supabase Storage riêng.
+
+Postman: import [docs/catalog.postman_collection.json](docs/catalog.postman_collection.json), điền biến `token`, `groupId`, các ID liên quan.
+
+Phần dưới là tài liệu NestJS starter gốc.
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

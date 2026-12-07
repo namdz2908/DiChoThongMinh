@@ -1,10 +1,10 @@
 import { BadRequestException, InternalServerErrorException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma.service';
+import { PrismaService } from '../database/prisma.service';
 import { RegisterDto, VerifyEmailDto } from './dto/auth.dto';
-import { comparePasswordHelper, hashPasswordHelper } from 'src/common/utils/hashPassword';
+import { comparePasswordHelper, hashPasswordHelper } from '../common/utils/hashPassword';
 import * as crypto from 'crypto';
 // import randomInt from 'node:crypto';
-import { MailService } from 'src/mail/mail.service';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class AuthService {

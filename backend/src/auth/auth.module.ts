@@ -5,12 +5,14 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 // import { UsersModule } from '@/modules/users/users.module';
 import { PassportModule } from '@nestjs/passport';
-import { MailModule } from 'src/mail/mail.module';
+import { MailModule } from '../mail/mail.module';
+import { DatabaseModule } from '../database/prisma.module';
 // import { LocalStrategy } from './passport/local.strategy';
 // import { JwtStrategy } from './passport/jwt.strategy';
 
 @Module({
   imports: [
+    DatabaseModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => {
@@ -36,4 +38,4 @@ import { MailModule } from 'src/mail/mail.module';
   providers: [AuthService],
   exports: [JwtModule],
 })
-export class AuthModule { }
+export class AuthModule {}
