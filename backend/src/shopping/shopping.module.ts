@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/prisma.module';
-import { AuthenticatedUserGuard } from '../common/auth/authenticated-user';
+import { AuthModule } from '../auth/auth.module';
 import { GroupDomainService } from '../common/domain/group-domain.service';
 import { ShoppingController } from './shopping.controller';
 import { ShoppingService } from './shopping.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AuthModule],
   controllers: [ShoppingController],
-  providers: [ShoppingService, GroupDomainService, AuthenticatedUserGuard],
+  providers: [ShoppingService, GroupDomainService],
   exports: [ShoppingService],
 })
 export class ShoppingModule {}

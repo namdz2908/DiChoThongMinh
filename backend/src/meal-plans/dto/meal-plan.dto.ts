@@ -4,6 +4,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  Max,
   IsNumberString,
   IsOptional,
   IsString,
@@ -37,6 +38,14 @@ export class MealPlanItemDto {
   @IsOptional()
   @IsUUID()
   recipeId?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  quantity?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  unitId?: string | null;
 
   @IsOptional()
   @IsNumberString()
@@ -119,4 +128,17 @@ export class ShoppingSuggestionDto {
 
   @IsDateString({ strict: true })
   to!: string;
+}
+
+export class MealSuggestionDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  maxResults = 10;
+
+  @IsOptional()
+  @IsNumberString()
+  servings?: string;
 }

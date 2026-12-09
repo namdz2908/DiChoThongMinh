@@ -4,15 +4,16 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { AuthenticatedUserGuard } from '../common/auth/authenticated-user';
-import type { AuthenticatedRequest } from '../common/auth/authenticated-user';
-import { ShoppingService } from './shopping.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { GroupDomainService } from '../common/domain/group-domain.service';
+import type { AuthenticatedRequest } from '../common/http/authenticated-request';
 import {
   AssignShoppingListDto,
   CreateShoppingItemDto,
@@ -22,102 +23,121 @@ import {
   UpdateShoppingItemDto,
   UpdateShoppingListDto,
 } from './dto/shopping.dto';
+import { ShoppingService } from './shopping.service';
 
-@Controller('groups/:groupId/shopping-lists')
-@UseGuards(AuthenticatedUserGuard)
+@Controller('shopping-lists')
+@UseGuards(JwtAuthGuard)
 export class ShoppingController {
-  constructor(private readonly shopping: ShoppingService) {}
-
-  private context(request: AuthenticatedRequest, groupId: string) {
-    return { userId: request.user.id, groupId };
-  }
+  constructor(
+    private readonly shopping: ShoppingService,
+    private readonly domain: GroupDomainService,
+  ) {}
 
   @Post()
-  create(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
+  async create(
+    @Req() request: AuthenticatedRequest,
     @Body() dto: CreateShoppingListDto,
   ) {
-    return this.shopping.create(this.context(req, groupId), dto);
+    return this.shopping.create(
+      await this.domain.contextForUser(request.user.id),
+      dto,
+    );
   }
 
   @Get()
-  findAll(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
+  async findAll(
+    @Req() request: AuthenticatedRequest,
     @Query() query: ShoppingListQueryDto,
   ) {
-    return this.shopping.findAll(this.context(req, groupId), query);
+    return this.shopping.findAll(
+      await this.domain.contextForUser(request.user.id),
+      query,
+    );
   }
 
   @Get(':id')
-  findOne(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async findOne(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.shopping.findOne(this.context(req, groupId), id);
+    return this.shopping.findOne(
+      await this.domain.contextForUser(request.user.id),
+      id,
+    );
   }
 
   @Patch(':id')
-  update(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async update(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: UpdateShoppingListDto,
   ) {
-    return this.shopping.update(this.context(req, groupId), id, dto);
+    return this.shopping.update(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      dto,
+    );
   }
 
   @Delete(':id')
-  remove(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async remove(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.shopping.remove(this.context(req, groupId), id);
+    return this.shopping.remove(
+      await this.domain.contextForUser(request.user.id),
+      id,
+    );
   }
 
   @Patch(':id/assignee')
-  assign(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async assign(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: AssignShoppingListDto,
   ) {
-    return this.shopping.assign(this.context(req, groupId), id, dto);
+    return this.shopping.assign(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      dto,
+    );
   }
 
   @Patch(':id/status')
-  transition(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async transition(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: TransitionShoppingListDto,
   ) {
-    return this.shopping.transition(this.context(req, groupId), id, dto);
+    return this.shopping.transition(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      dto,
+    );
   }
 
   @Post(':id/items')
-  addItem(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async addItem(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: CreateShoppingItemDto,
   ) {
-    return this.shopping.addItem(this.context(req, groupId), id, dto);
+    return this.shopping.addItem(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      dto,
+    );
   }
 
   @Patch(':id/items/:itemId')
-  updateItem(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
-    @Param('itemId') itemId: string,
+  async updateItem(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('itemId', new ParseUUIDPipe({ version: '4' })) itemId: string,
     @Body() dto: UpdateShoppingItemDto,
   ) {
     return this.shopping.updateItem(
-      this.context(req, groupId),
+      await this.domain.contextForUser(request.user.id),
       id,
       itemId,
       dto,
@@ -125,12 +145,15 @@ export class ShoppingController {
   }
 
   @Delete(':id/items/:itemId')
-  removeItem(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
-    @Param('itemId') itemId: string,
+  async removeItem(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('itemId', new ParseUUIDPipe({ version: '4' })) itemId: string,
   ) {
-    return this.shopping.removeItem(this.context(req, groupId), id, itemId);
+    return this.shopping.removeItem(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      itemId,
+    );
   }
 }

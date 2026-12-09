@@ -42,10 +42,6 @@ export class CreateShoppingItemDto {
   @IsUUID()
   unitId!: string;
 
-  @IsOptional()
-  @IsUUID()
-  assignedToUserId?: string | null;
-
   @IsNumberString()
   quantityPlanned!: string;
 
@@ -126,10 +122,6 @@ export class UpdateShoppingListDto {
   currency?: string;
 
   @IsOptional()
-  @IsUUID()
-  assignedToUserId?: string | null;
-
-  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreateShoppingItemDto)
@@ -148,10 +140,6 @@ export class UpdateShoppingItemDto {
   @IsOptional()
   @IsUUID()
   unitId?: string;
-
-  @IsOptional()
-  @IsUUID()
-  assignedToUserId?: string | null;
 
   @IsOptional()
   @IsNumberString()

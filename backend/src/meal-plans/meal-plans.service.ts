@@ -17,11 +17,13 @@ import {
   MealPlanTransitionDto,
   UpdateMealPlanDto,
 } from './dto/meal-plan.dto';
+import { MealPlanInventoryService } from './meal-plan-inventory.service';
 
 const planInclude = {
   items: {
     include: {
       food: true,
+      unit: true,
       recipe: {
         include: { ingredients: { include: { food: true, unit: true } } },
       },
@@ -35,6 +37,7 @@ export class MealPlansService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly domain: GroupDomainService,
+    private readonly inventory: MealPlanInventoryService,
   ) {}
 
   async create(context: RequestContext, dto: CreateMealPlanDto) {
@@ -103,32 +106,40 @@ export class MealPlansService {
     await this.requirePlanned(context, id);
     if (dto.items) await this.validateItems(context.groupId, dto.items);
     return this.prisma
-      .$transaction(async (tx) => {
-        if (dto.items)
-          await tx.mealPlanItem.deleteMany({ where: { mealPlanId: id } });
-        return tx.mealPlan.update({
-          where: {
-            id,
-            groupId: context.groupId,
-            status: MealPlanStatus.PLANNED,
-          },
-          data: {
-            plannedDate: dto.plannedDate
-              ? this.date(dto.plannedDate)
-              : undefined,
-            mealPeriod: dto.mealPeriod,
-            note: dto.note,
-            items: dto.items
-              ? { create: dto.items.map((item) => this.itemData(item)) }
-              : undefined,
-          },
-          include: planInclude,
-        });
-      })
+      .$transaction(
+        async (tx) => {
+          if (dto.items)
+            await tx.mealPlanItem.deleteMany({ where: { mealPlanId: id } });
+          return tx.mealPlan.update({
+            where: {
+              id,
+              groupId: context.groupId,
+              status: MealPlanStatus.PLANNED,
+            },
+            data: {
+              plannedDate: dto.plannedDate
+                ? this.date(dto.plannedDate)
+                : undefined,
+              mealPeriod: dto.mealPeriod,
+              note: dto.note,
+              items: dto.items
+                ? { create: dto.items.map((item) => this.itemData(item)) }
+                : undefined,
+            },
+            include: planInclude,
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      )
       .catch((error: unknown) => {
         if (this.isUniqueConflict(error)) {
           throw new ConflictException(
             'A meal plan already exists for this date and meal period',
+          );
+        }
+        if (this.hasCode(error, 'P2034') || this.hasCode(error, 'P2025')) {
+          throw new ConflictException(
+            'Meal plan changed concurrently; retry the request',
           );
         }
         throw error;
@@ -154,13 +165,13 @@ export class MealPlansService {
         `Cannot transition meal plan from ${plan.status} to ${next}`,
       );
     }
+    if (next === MealPlanStatus.COMPLETED) {
+      return this.inventory.complete(context, id);
+    }
     try {
       return await this.prisma.mealPlan.update({
         where: { id, groupId: context.groupId, status: MealPlanStatus.PLANNED },
-        data: {
-          status: next,
-          completedAt: next === MealPlanStatus.COMPLETED ? new Date() : null,
-        },
+        data: { status: next, completedAt: null },
         include: planInclude,
       });
     } catch (error: unknown) {
@@ -190,10 +201,32 @@ export class MealPlansService {
           'Each meal item must contain exactly one food or recipe',
         );
       }
+      if (item.foodId) {
+        if (item.quantity == null || !item.unitId) {
+          throw new BadRequestException(
+            'Direct-food meal items require quantity and unitId',
+          );
+        }
+        if (new Decimal(item.quantity).lte(0)) {
+          throw new BadRequestException('Quantity must be positive');
+        }
+        if (item.servings != null) {
+          throw new BadRequestException(
+            'Direct-food meal items cannot specify servings',
+          );
+        }
+      } else if (item.quantity != null || item.unitId != null) {
+        throw new BadRequestException(
+          'Recipe meal items cannot specify quantity or unitId',
+        );
+      }
       if (item.servings != null && new Decimal(item.servings).lte(0)) {
         throw new BadRequestException('Servings must be positive');
       }
-      if (item.foodId) await this.domain.assertFood(groupId, item.foodId);
+      if (item.foodId) {
+        await this.domain.assertFood(groupId, item.foodId);
+        await this.domain.assertUnit(item.unitId!);
+      }
       if (item.recipeId) {
         const recipe = await this.prisma.recipe.findFirst({
           where: { id: item.recipeId, OR: [{ groupId: null }, { groupId }] },
@@ -210,6 +243,8 @@ export class MealPlansService {
       foodId: item.foodId,
       recipeId: item.recipeId,
       servings: item.servings,
+      quantity: item.quantity,
+      unitId: item.unitId,
       note: item.note,
       sortOrder: item.sortOrder ?? 0,
     };
@@ -225,6 +260,15 @@ export class MealPlansService {
       error !== null &&
       'code' in error &&
       error.code === 'P2002'
+    );
+  }
+
+  private hasCode(error: unknown, code: string): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === code
     );
   }
 }

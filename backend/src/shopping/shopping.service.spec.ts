@@ -1,4 +1,5 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Decimal } from '@prisma/client/runtime/client';
 import {
   ShoppingItemStatus,
   ShoppingListStatus,
@@ -11,34 +12,53 @@ describe('ShoppingService state transitions', () => {
   const context = { userId: 'user-a', groupId: 'group-a' };
 
   it('does not complete a list with pending items', async () => {
-    const prisma = { shoppingList: { update: jest.fn() } };
+    const tx = {
+      shoppingList: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'list-a',
+          status: ShoppingListStatus.OPEN,
+          items: [{ status: ShoppingItemStatus.PENDING }],
+        }),
+        update: jest.fn(),
+      },
+    };
+    const prisma = {
+      $transaction: jest.fn((action: (client: typeof tx) => unknown) =>
+        action(tx),
+      ),
+    };
     const domain = { assertMember: jest.fn() };
     const service = new ShoppingService(prisma as never, domain as never);
-    jest.spyOn(service, 'findOne').mockResolvedValue({
-      id: 'list-a',
-      status: ShoppingListStatus.OPEN,
-      items: [{ status: ShoppingItemStatus.PENDING }],
-    } as never);
 
     await expect(
       service.transition(context, 'list-a', {
         status: ShoppingListStatus.COMPLETED,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.shoppingList.update).not.toHaveBeenCalled();
+    expect(tx.shoppingList.update).not.toHaveBeenCalled();
   });
 
   it('allows completed lists to be archived', async () => {
     const updated = { id: 'list-a', status: ShoppingListStatus.ARCHIVED };
-    const prisma = {
-      shoppingList: { update: jest.fn().mockResolvedValue(updated) },
+    const tx = {
+      shoppingList: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'list-a',
+          status: ShoppingListStatus.COMPLETED,
+          items: [],
+        }),
+        update: jest.fn().mockResolvedValue(updated),
+      },
     };
-    const service = new ShoppingService(prisma as never, {} as never);
-    jest.spyOn(service, 'findOne').mockResolvedValue({
-      id: 'list-a',
-      status: ShoppingListStatus.COMPLETED,
-      items: [],
-    } as never);
+    const prisma = {
+      $transaction: jest.fn((action: (client: typeof tx) => unknown) =>
+        action(tx),
+      ),
+    };
+    const service = new ShoppingService(
+      prisma as never,
+      { assertMember: jest.fn() } as never,
+    );
 
     await expect(
       service.transition(context, 'list-a', {
@@ -55,5 +75,74 @@ describe('ShoppingService state transitions', () => {
     await expect(service.remove(context, 'list-a')).rejects.toBeInstanceOf(
       ConflictException,
     );
+  });
+
+  it('does not allow a purchased item to be changed to zero quantity implicitly', async () => {
+    const prisma = {
+      shoppingListItem: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'item-a',
+          foodId: 'food-a',
+          productId: null,
+          unitId: 'unit-a',
+          quantityPlanned: new Decimal(2),
+          quantityPurchased: new Decimal(2),
+          status: ShoppingItemStatus.PURCHASED,
+        }),
+      },
+    };
+    const domain = {
+      assertFood: jest.fn(),
+      assertUnit: jest.fn(),
+      assertProduct: jest.fn(),
+    };
+    const service = new ShoppingService(prisma as never, domain as never);
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue({ status: ShoppingListStatus.OPEN } as never);
+
+    await expect(
+      service.updateItem(context, 'list-a', 'item-a', {
+        quantityPurchased: '0',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('queues a notification when the whole list is assigned', async () => {
+    const assigned = {
+      id: 'list-a',
+      name: 'Weekend market',
+      status: ShoppingListStatus.OPEN,
+      assignedToUserId: 'user-b',
+      items: [],
+    };
+    const tx = {
+      shoppingList: { update: jest.fn().mockResolvedValue(assigned) },
+      notificationLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: jest.fn((action: (client: typeof tx) => unknown) =>
+        action(tx),
+      ),
+    };
+    const domain = { assertAssignee: jest.fn() };
+    const service = new ShoppingService(prisma as never, domain as never);
+    jest.spyOn(service, 'findOne').mockResolvedValue({
+      ...assigned,
+      assignedToUserId: null,
+    } as never);
+
+    await expect(
+      service.assign(context, 'list-a', { assignedToUserId: 'user-b' }),
+    ).resolves.toEqual(assigned);
+    expect(tx.notificationLog.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-b',
+        groupId: 'group-a',
+        notificationType: 'SHOPPING_LIST_ASSIGNED',
+        title: 'Shopping list assigned',
+        body: 'You were assigned to shopping list: Weekend market',
+      },
+    });
   });
 });

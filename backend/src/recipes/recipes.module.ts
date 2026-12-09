@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
-import { AuthenticatedUserGuard } from '../common/auth/authenticated-user';
+import { AuthModule } from '../auth/auth.module';
 import { GroupDomainService } from '../common/domain/group-domain.service';
 import { DatabaseModule } from '../database/prisma.module';
 import { RecipesController } from './recipes.controller';
 import { RecipesService } from './recipes.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AuthModule],
   controllers: [RecipesController],
-  providers: [RecipesService, GroupDomainService, AuthenticatedUserGuard],
+  providers: [RecipesService, GroupDomainService],
   exports: [RecipesService],
 })
 export class RecipesModule {}

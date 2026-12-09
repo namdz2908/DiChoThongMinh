@@ -4,14 +4,16 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { AuthenticatedUserGuard } from '../common/auth/authenticated-user';
-import type { AuthenticatedRequest } from '../common/auth/authenticated-user';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { GroupDomainService } from '../common/domain/group-domain.service';
+import type { AuthenticatedRequest } from '../common/http/authenticated-request';
 import {
   CreateRecipeDto,
   RecipeQueryDto,
@@ -19,58 +21,68 @@ import {
 } from './dto/recipe.dto';
 import { RecipesService } from './recipes.service';
 
-@Controller('groups/:groupId/recipes')
-@UseGuards(AuthenticatedUserGuard)
+@Controller('recipes')
+@UseGuards(JwtAuthGuard)
 export class RecipesController {
-  constructor(private readonly recipes: RecipesService) {}
-
-  private context(req: AuthenticatedRequest, groupId: string) {
-    return { userId: req.user.id, groupId };
-  }
+  constructor(
+    private readonly recipes: RecipesService,
+    private readonly domain: GroupDomainService,
+  ) {}
 
   @Post()
-  create(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
+  async create(
+    @Req() request: AuthenticatedRequest,
     @Body() dto: CreateRecipeDto,
   ) {
-    return this.recipes.create(this.context(req, groupId), dto);
+    return this.recipes.create(
+      await this.domain.contextForUser(request.user.id),
+      dto,
+    );
   }
 
   @Get()
-  findAll(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
+  async findAll(
+    @Req() request: AuthenticatedRequest,
     @Query() query: RecipeQueryDto,
   ) {
-    return this.recipes.findAll(this.context(req, groupId), query);
+    return this.recipes.findAll(
+      await this.domain.contextForUser(request.user.id),
+      query,
+    );
   }
 
   @Get(':id')
-  findOne(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async findOne(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.recipes.findOne(this.context(req, groupId), id);
+    return this.recipes.findOne(
+      await this.domain.contextForUser(request.user.id),
+      id,
+    );
   }
 
   @Patch(':id')
-  update(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async update(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: UpdateRecipeDto,
   ) {
-    return this.recipes.update(this.context(req, groupId), id, dto);
+    return this.recipes.update(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      dto,
+    );
   }
 
   @Delete(':id')
-  remove(
-    @Req() req: AuthenticatedRequest,
-    @Param('groupId') groupId: string,
-    @Param('id') id: string,
+  async remove(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.recipes.remove(this.context(req, groupId), id);
+    return this.recipes.remove(
+      await this.domain.contextForUser(request.user.id),
+      id,
+    );
   }
 }

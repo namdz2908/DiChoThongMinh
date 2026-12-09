@@ -43,26 +43,42 @@ export class ShoppingService {
     await this.domain.assertAssignee(context.groupId, dto.assignedToUserId);
     for (const item of dto.items ?? [])
       await this.validateItem(context.groupId, item);
+    this.assertNoDuplicateItems(dto.items ?? []);
 
-    return this.prisma.shoppingList.create({
-      data: {
-        groupId: context.groupId,
-        createdByUserId: context.userId,
-        name: dto.name,
-        note: dto.note,
-        plannedDate: this.date(dto.plannedDate),
-        budgetAmount: dto.budgetAmount,
-        currency: dto.currency ?? 'VND',
-        assignedToUserId: dto.assignedToUserId,
-        items: dto.items?.length
-          ? {
-              create: dto.items.map((item) =>
-                this.itemCreateData(context.groupId, item),
-              ),
-            }
-          : undefined,
-      },
-      include: listInclude,
+    return this.prisma.$transaction(async (tx) => {
+      const list = await tx.shoppingList.create({
+        data: {
+          groupId: context.groupId,
+          createdByUserId: context.userId,
+          name: dto.name,
+          note: dto.note,
+          plannedDate: this.date(dto.plannedDate),
+          budgetAmount: dto.budgetAmount,
+          currency: dto.currency ?? 'VND',
+          assignedToUserId: dto.assignedToUserId,
+          items: dto.items?.length
+            ? {
+                create: dto.items.map((item) =>
+                  this.itemCreateData(
+                    context.groupId,
+                    item,
+                    dto.assignedToUserId,
+                  ),
+                ),
+              }
+            : undefined,
+        },
+        include: listInclude,
+      });
+      if (dto.assignedToUserId) {
+        await this.queueAssignmentNotification(
+          tx,
+          context.groupId,
+          dto.assignedToUserId,
+          list.name,
+        );
+      }
+      return list;
     });
   }
 
@@ -113,48 +129,76 @@ export class ShoppingService {
   ) {
     await this.requireOpen(context, id);
     this.validateListAmounts(dto.budgetAmount);
-    await this.domain.assertAssignee(context.groupId, dto.assignedToUserId);
     if (dto.items) {
       for (const item of dto.items)
         await this.validateItem(context.groupId, item);
+      this.assertNoDuplicateItems(dto.items);
     }
-    return this.prisma.$transaction(async (tx) => {
-      if (dto.items) {
-        await tx.shoppingListItem.deleteMany({
-          where: { listId: id, groupId: context.groupId },
-        });
-      }
-      return tx.shoppingList.update({
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const current = await tx.shoppingList.findFirst({
+            where: {
+              id,
+              groupId: context.groupId,
+              status: ShoppingListStatus.OPEN,
+            },
+            select: { assignedToUserId: true },
+          });
+          if (!current)
+            throw new ConflictException(
+              'Only open shopping lists can be modified',
+            );
+          if (dto.items) {
+            await tx.shoppingListItem.deleteMany({
+              where: { listId: id, groupId: context.groupId },
+            });
+          }
+          return tx.shoppingList.update({
+            where: {
+              id,
+              groupId: context.groupId,
+              status: ShoppingListStatus.OPEN,
+            },
+            data: {
+              name: dto.name,
+              note: dto.note,
+              plannedDate: dto.plannedDate
+                ? this.date(dto.plannedDate)
+                : undefined,
+              budgetAmount: dto.budgetAmount,
+              currency: dto.currency,
+              items: dto.items?.length
+                ? {
+                    create: dto.items.map((item) =>
+                      this.itemCreateData(
+                        context.groupId,
+                        item,
+                        current.assignedToUserId,
+                      ),
+                    ),
+                  }
+                : undefined,
+            },
+            include: listInclude,
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => this.handleConcurrentWrite(error));
+  }
+
+  async remove(context: RequestContext, id: string) {
+    await this.requireOpen(context, id);
+    await this.prisma.shoppingList
+      .delete({
         where: {
           id,
           groupId: context.groupId,
           status: ShoppingListStatus.OPEN,
         },
-        data: {
-          name: dto.name,
-          note: dto.note,
-          plannedDate: dto.plannedDate ? this.date(dto.plannedDate) : undefined,
-          budgetAmount: dto.budgetAmount,
-          currency: dto.currency,
-          assignedToUserId: dto.assignedToUserId,
-          items: dto.items?.length
-            ? {
-                create: dto.items.map((item) =>
-                  this.itemCreateData(context.groupId, item),
-                ),
-              }
-            : undefined,
-        },
-        include: listInclude,
-      });
-    });
-  }
-
-  async remove(context: RequestContext, id: string) {
-    await this.requireOpen(context, id);
-    await this.prisma.shoppingList.delete({
-      where: { id, groupId: context.groupId, status: ShoppingListStatus.OPEN },
-    });
+      })
+      .catch((error: unknown) => this.handleConcurrentWrite(error));
     return { deleted: true };
   }
 
@@ -163,21 +207,42 @@ export class ShoppingService {
     id: string,
     dto: AssignShoppingListDto,
   ) {
-    await this.requireOpen(context, id);
+    const current = await this.requireOpen(context, id);
     await this.domain.assertAssignee(context.groupId, dto.assignedToUserId);
-    return this.prisma.shoppingList.update({
-      where: { id, groupId: context.groupId, status: ShoppingListStatus.OPEN },
-      data: {
-        assignedToUserId: dto.assignedToUserId,
-        items: {
-          updateMany: {
-            where: {},
-            data: { assignedToUserId: dto.assignedToUserId },
-          },
+    if (current.assignedToUserId === dto.assignedToUserId) return current;
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const list = await tx.shoppingList.update({
+            where: {
+              id,
+              groupId: context.groupId,
+              status: ShoppingListStatus.OPEN,
+            },
+            data: {
+              assignedToUserId: dto.assignedToUserId,
+              items: {
+                updateMany: {
+                  where: {},
+                  data: { assignedToUserId: dto.assignedToUserId },
+                },
+              },
+            },
+            include: listInclude,
+          });
+          if (dto.assignedToUserId) {
+            await this.queueAssignmentNotification(
+              tx,
+              context.groupId,
+              dto.assignedToUserId,
+              list.name,
+            );
+          }
+          return list;
         },
-      },
-      include: listInclude,
-    });
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => this.handleConcurrentWrite(error));
   }
 
   async transition(
@@ -185,33 +250,45 @@ export class ShoppingService {
     id: string,
     dto: TransitionShoppingListDto,
   ) {
-    const list = await this.findOne(context, id);
-    const next = dto.status as ShoppingListStatus;
-    if (list.status === next) return list;
-    const allowed: Record<ShoppingListStatus, ShoppingListStatus[]> = {
-      OPEN: [ShoppingListStatus.COMPLETED, ShoppingListStatus.ARCHIVED],
-      COMPLETED: [ShoppingListStatus.ARCHIVED],
-      ARCHIVED: [],
-    };
-    if (!allowed[list.status].includes(next)) {
-      throw new ConflictException(
-        `Cannot transition shopping list from ${list.status} to ${next}`,
-      );
-    }
-    if (
-      next === ShoppingListStatus.COMPLETED &&
-      list.items.some((item) => item.status === ShoppingItemStatus.PENDING)
-    ) {
-      throw new ConflictException(
-        'Resolve all pending items before completing the list',
-      );
-    }
+    await this.domain.assertMember(context);
     try {
-      return await this.prisma.shoppingList.update({
-        where: { id, groupId: context.groupId, status: list.status },
-        data: { status: next },
-        include: listInclude,
-      });
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const list = await tx.shoppingList.findFirst({
+            where: { id, groupId: context.groupId },
+            include: listInclude,
+          });
+          if (!list) throw new NotFoundException('Shopping list not found');
+          const next = dto.status as ShoppingListStatus;
+          if (list.status === next) return list;
+          const allowed: Record<ShoppingListStatus, ShoppingListStatus[]> = {
+            OPEN: [ShoppingListStatus.COMPLETED, ShoppingListStatus.ARCHIVED],
+            COMPLETED: [ShoppingListStatus.ARCHIVED],
+            ARCHIVED: [],
+          };
+          if (!allowed[list.status].includes(next)) {
+            throw new ConflictException(
+              `Cannot transition shopping list from ${list.status} to ${next}`,
+            );
+          }
+          if (
+            next === ShoppingListStatus.COMPLETED &&
+            list.items.some(
+              (item) => item.status === ShoppingItemStatus.PENDING,
+            )
+          ) {
+            throw new ConflictException(
+              'Resolve all pending items before completing the list',
+            );
+          }
+          return tx.shoppingList.update({
+            where: { id, groupId: context.groupId, status: list.status },
+            data: { status: next },
+            include: listInclude,
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      );
     } catch (error: unknown) {
       if (
         typeof error === 'object' &&
@@ -221,6 +298,16 @@ export class ShoppingService {
       ) {
         throw new ConflictException(
           'Shopping list was changed by another request',
+        );
+      }
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'Concurrent shopping-list update detected; retry the request',
         );
       }
       throw error;
@@ -234,10 +321,50 @@ export class ShoppingService {
   ) {
     await this.requireOpen(context, listId);
     await this.validateItem(context.groupId, dto);
-    return this.prisma.shoppingListItem.create({
-      data: { listId, ...this.itemCreateData(context.groupId, dto) },
-      include: { food: true, unit: true, product: true },
-    });
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const list = await tx.shoppingList.findFirst({
+            where: {
+              id: listId,
+              groupId: context.groupId,
+              status: ShoppingListStatus.OPEN,
+            },
+            select: { assignedToUserId: true },
+          });
+          if (!list)
+            throw new ConflictException(
+              'Only open shopping lists can be modified',
+            );
+          const duplicate = await tx.shoppingListItem.findFirst({
+            where: {
+              listId,
+              foodId: dto.foodId,
+              unitId: dto.unitId,
+              productId: dto.productId ?? null,
+            },
+            select: { id: true },
+          });
+          if (duplicate) {
+            throw new ConflictException(
+              'An identical food, product and unit already exists in this list',
+            );
+          }
+          return tx.shoppingListItem.create({
+            data: {
+              listId,
+              ...this.itemCreateData(
+                context.groupId,
+                dto,
+                list.assignedToUserId,
+              ),
+            },
+            include: { food: true, unit: true, product: true },
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => this.handleConcurrentWrite(error));
   }
 
   async updateItem(
@@ -257,11 +384,11 @@ export class ShoppingService {
       unitId: dto.unitId ?? current.unitId,
       productId:
         dto.productId === undefined ? current.productId : dto.productId,
-      assignedToUserId: dto.assignedToUserId,
       quantityPlanned:
         dto.quantityPlanned ?? current.quantityPlanned.toString(),
     });
     const status = dto.status as ShoppingItemStatus | undefined;
+    const effectiveStatus = status ?? current.status;
     const purchasedQuantity =
       dto.quantityPurchased ?? current.quantityPurchased?.toString();
     if (
@@ -274,7 +401,7 @@ export class ShoppingService {
       throw new BadRequestException('Actual price cannot be negative');
     }
     if (
-      status === ShoppingItemStatus.PURCHASED &&
+      effectiveStatus === ShoppingItemStatus.PURCHASED &&
       (!purchasedQuantity || new Decimal(purchasedQuantity).lte(0))
     ) {
       throw new BadRequestException(
@@ -284,29 +411,85 @@ export class ShoppingService {
     const clearsPurchase =
       status === ShoppingItemStatus.PENDING ||
       status === ShoppingItemStatus.CANCELLED;
-    return this.prisma.shoppingListItem.update({
-      where: { id: itemId },
-      data: {
-        foodId: dto.foodId,
-        productId: dto.productId,
-        unitId: dto.unitId,
-        assignedToUserId: dto.assignedToUserId,
-        quantityPlanned: dto.quantityPlanned,
-        estimatedUnitPrice: dto.estimatedUnitPrice,
-        quantityPurchased: clearsPurchase ? null : dto.quantityPurchased,
-        actualUnitPrice: clearsPurchase ? null : dto.actualUnitPrice,
-        status,
-        note: dto.note,
-      },
-      include: { food: true, unit: true, product: true },
-    });
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const list = await tx.shoppingList.findFirst({
+            where: {
+              id: listId,
+              groupId: context.groupId,
+              status: ShoppingListStatus.OPEN,
+            },
+            select: { id: true },
+          });
+          if (!list)
+            throw new ConflictException(
+              'Only open shopping lists can be modified',
+            );
+          const duplicate = await tx.shoppingListItem.findFirst({
+            where: {
+              listId,
+              id: { not: itemId },
+              foodId,
+              unitId: dto.unitId ?? current.unitId,
+              productId:
+                dto.productId === undefined ? current.productId : dto.productId,
+            },
+            select: { id: true },
+          });
+          if (duplicate) {
+            throw new ConflictException(
+              'An identical food, product and unit already exists in this list',
+            );
+          }
+          return tx.shoppingListItem.update({
+            where: {
+              id: itemId,
+              listId,
+              groupId: context.groupId,
+              updatedAt: current.updatedAt,
+            },
+            data: {
+              foodId: dto.foodId,
+              productId: dto.productId,
+              unitId: dto.unitId,
+              quantityPlanned: dto.quantityPlanned,
+              estimatedUnitPrice: dto.estimatedUnitPrice,
+              quantityPurchased: clearsPurchase ? null : dto.quantityPurchased,
+              actualUnitPrice: clearsPurchase ? null : dto.actualUnitPrice,
+              status,
+              note: dto.note,
+            },
+            include: { food: true, unit: true, product: true },
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => this.handleConcurrentWrite(error));
   }
 
   async removeItem(context: RequestContext, listId: string, itemId: string) {
     await this.requireOpen(context, listId);
-    const result = await this.prisma.shoppingListItem.deleteMany({
-      where: { id: itemId, listId, groupId: context.groupId },
-    });
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        const list = await tx.shoppingList.findFirst({
+          where: {
+            id: listId,
+            groupId: context.groupId,
+            status: ShoppingListStatus.OPEN,
+          },
+          select: { id: true },
+        });
+        if (!list)
+          throw new ConflictException(
+            'Only open shopping lists can be modified',
+          );
+        return tx.shoppingListItem.deleteMany({
+          where: { id: itemId, listId, groupId: context.groupId },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
     if (result.count !== 1)
       throw new NotFoundException('Shopping item not found');
     return { deleted: true };
@@ -331,16 +514,19 @@ export class ShoppingService {
     await this.domain.assertFood(groupId, dto.foodId);
     await this.domain.assertUnit(dto.unitId);
     await this.domain.assertProduct(dto.foodId, dto.productId);
-    await this.domain.assertAssignee(groupId, dto.assignedToUserId);
   }
 
-  private itemCreateData(groupId: string, dto: CreateShoppingItemDto) {
+  private itemCreateData(
+    groupId: string,
+    dto: CreateShoppingItemDto,
+    assignedToUserId?: string | null,
+  ) {
     return {
       groupId,
       foodId: dto.foodId,
       productId: dto.productId,
       unitId: dto.unitId,
-      assignedToUserId: dto.assignedToUserId,
+      assignedToUserId,
       quantityPlanned: dto.quantityPlanned,
       estimatedUnitPrice: dto.estimatedUnitPrice,
       note: dto.note,
@@ -355,5 +541,49 @@ export class ShoppingService {
 
   private date(value: string): Date {
     return new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
+  }
+
+  private assertNoDuplicateItems(items: CreateShoppingItemDto[]) {
+    const keys = new Set<string>();
+    for (const item of items) {
+      const key = `${item.foodId}:${item.productId ?? ''}:${item.unitId}`;
+      if (keys.has(key)) {
+        throw new BadRequestException(
+          'A shopping list cannot contain duplicate food, product and unit combinations',
+        );
+      }
+      keys.add(key);
+    }
+  }
+
+  private async queueAssignmentNotification(
+    tx: Prisma.TransactionClient,
+    groupId: string,
+    userId: string,
+    listName: string,
+  ) {
+    await tx.notificationLog.create({
+      data: {
+        groupId,
+        userId,
+        notificationType: 'SHOPPING_LIST_ASSIGNED',
+        title: 'Shopping list assigned',
+        body: `You were assigned to shopping list: ${listName}`,
+      },
+    });
+  }
+
+  private handleConcurrentWrite(error: unknown): never {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error.code === 'P2034' || error.code === 'P2025')
+    ) {
+      throw new ConflictException(
+        'Concurrent shopping-list update detected; retry the request',
+      );
+    }
+    throw error;
   }
 }

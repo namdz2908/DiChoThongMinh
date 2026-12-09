@@ -78,7 +78,7 @@ describe('ShoppingSuggestionsService', () => {
     ]);
   });
 
-  it('warns instead of guessing quantity/unit for a direct-food meal item', async () => {
+  it('includes an explicitly quantified direct-food meal item', async () => {
     const prisma = {
       mealPlan: {
         findMany: jest.fn().mockResolvedValue([
@@ -89,6 +89,9 @@ describe('ShoppingSuggestionsService', () => {
                 id: 'direct',
                 foodId: 'food-a',
                 food: { name: 'Apple' },
+                unitId: 'piece',
+                unit: { abbreviation: 'pc' },
+                quantity: new Decimal(2),
                 recipe: null,
               },
             ],
@@ -105,7 +108,14 @@ describe('ShoppingSuggestionsService', () => {
       { userId: 'u', groupId: 'g' },
       { from: '2026-12-10', to: '2026-12-10' },
     );
-    expect(result.suggestions).toEqual([]);
-    expect(result.warnings[0]).toContain('without quantity/unit');
+    expect(result.suggestions).toEqual([
+      expect.objectContaining({
+        foodId: 'food-a',
+        unitId: 'piece',
+        required: '2.000',
+        missing: '2.000',
+      }),
+    ]);
+    expect(result.warnings).toEqual([]);
   });
 });

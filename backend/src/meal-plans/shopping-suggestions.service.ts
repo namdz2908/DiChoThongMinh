@@ -43,6 +43,7 @@ export class ShoppingSuggestionsService {
         items: {
           include: {
             food: true,
+            unit: true,
             recipe: {
               include: { ingredients: { include: { food: true, unit: true } } },
             },
@@ -57,9 +58,20 @@ export class ShoppingSuggestionsService {
     for (const plan of plans) {
       for (const item of plan.items) {
         if (item.foodId) {
-          warnings.push(
-            `Meal item ${item.id} (${item.food?.name ?? item.foodId}) is a direct food without quantity/unit and was not included`,
-          );
+          if (!item.quantity || !item.unitId || !item.unit) {
+            warnings.push(
+              `Meal item ${item.id} (${item.food?.name ?? item.foodId}) is missing quantity/unit and was not included`,
+            );
+            continue;
+          }
+          demands.push({
+            date: plan.plannedDate,
+            foodId: item.foodId,
+            foodName: item.food?.name ?? item.foodId,
+            unitId: item.unitId,
+            unitName: item.unit.abbreviation,
+            quantity: item.quantity,
+          });
           continue;
         }
         if (!item.recipe) continue;

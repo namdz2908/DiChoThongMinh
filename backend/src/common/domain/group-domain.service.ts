@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -10,6 +11,23 @@ import type { RequestContext } from '../dto/pagination.dto';
 @Injectable()
 export class GroupDomainService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async contextForUser(userId: string): Promise<RequestContext> {
+    const memberships = await this.prisma.groupMember.findMany({
+      where: { userId },
+      take: 2,
+      select: { groupId: true },
+    });
+    if (memberships.length === 0) {
+      throw new NotFoundException('User does not belong to a group');
+    }
+    if (memberships.length > 1) {
+      throw new ConflictException(
+        'User belongs to multiple groups; membership must be repaired',
+      );
+    }
+    return { userId, groupId: memberships[0].groupId };
+  }
 
   async assertMember(context: RequestContext): Promise<void> {
     const membership = await this.prisma.groupMember.findUnique({
