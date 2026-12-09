@@ -6,14 +6,19 @@ import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './database/prisma.module';
 import { MailService } from './mail/mail.service';
 import { MailModule } from './mail/mail.module';
+import { UsersModule } from './users/users.module';
+import { GroupsModule } from './groups/groups.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     AuthModule,
-    MailModule],
+    UsersModule,
+    GroupsModule,
+    MailModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}
