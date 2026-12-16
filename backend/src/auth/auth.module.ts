@@ -1,17 +1,17 @@
 import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-// import { UsersModule } from '@/modules/users/users.module';
 import { PassportModule } from '@nestjs/passport';
 import { MailModule } from '../mail/mail.module';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { JwtStrategy } from './strategies/jwt.strategy';
 import { DatabaseModule } from '../database/prisma.module';
-// import { LocalStrategy } from './passport/local.strategy';
-// import { JwtStrategy } from './passport/jwt.strategy';
 
 @Module({
   imports: [
+    PassportModule.register({ defaultStrategy: 'jwt' }),
     DatabaseModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -25,6 +25,17 @@ import { DatabaseModule } from '../database/prisma.module';
             'JWT_ACCESS_TOKEN_EXPIRATION must be a positive number of seconds',
           );
         }
+        const refreshTokenExpiration = Number(
+          configService.getOrThrow<string>('JWT_REFRESH_TOKEN_EXPIRATION'),
+        );
+        if (
+          !Number.isSafeInteger(refreshTokenExpiration) ||
+          refreshTokenExpiration <= 0
+        ) {
+          throw new Error(
+            'JWT_REFRESH_TOKEN_EXPIRATION must be a positive number of seconds',
+          );
+        }
         return {
           secret: configService.getOrThrow<string>('JWT_ACCESS_TOKEN_SECRET'),
           signOptions: { expiresIn },
@@ -35,7 +46,7 @@ import { DatabaseModule } from '../database/prisma.module';
     MailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService],
-  exports: [JwtModule],
+  providers: [AuthService, JwtStrategy, JwtAuthGuard],
+  exports: [JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}

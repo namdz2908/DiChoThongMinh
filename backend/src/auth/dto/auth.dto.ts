@@ -45,12 +45,14 @@ export class LoginDto {
 export class LogoutDto {
     @IsString()
     @IsNotEmpty({ message: 'refreshToken không được để trống' })
+    @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'refreshToken không hợp lệ' })
     refreshToken!: string;
 }
 
 export class RefreshTokenDto {
     @IsString()
     @IsNotEmpty({ message: 'refreshToken không được để trống' })
+    @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'refreshToken không hợp lệ' })
     refreshToken!: string;
 }
 
@@ -73,18 +75,4 @@ export class VerifyEmailDto {
     @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
     @Matches(/^\d{6}$/, { message: 'code phải gồm đúng 6 chữ số' })
     code!: string;
-}
-
-export class ChangePasswordDto {
-    @IsString()
-    @Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
-    @IsEmail({}, { message: 'email không đúng định dạng' })
-    @IsNotEmpty({ message: 'email không được để trống' })
-    email!: string;
-
-    @IsString()
-    @IsNotEmpty({ message: 'newPassword không được để trống' })
-    @MinLength(8, { message: 'newPassword phải có ít nhất 8 ký tự' })
-    @MaxLength(72, { message: 'newPassword không được vượt quá 72 ký tự' })
-    newPassword!: string;
 }
