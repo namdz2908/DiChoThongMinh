@@ -15,7 +15,7 @@ Nguồn phân công: sheet **Xây dựng Backend**, dòng 6 của workbook phân
 | Ảnh thực phẩm (phần tùy chọn trong phân công) | `src/food/food-image.*`                                   |
 | Test nghiệp vụ và HTTP                        | `src/catalog/catalog.spec.ts`, `test/catalog.e2e-spec.ts` |
 
-Auth/đăng nhập, quản lý nhóm, tủ lạnh, mua sắm, công thức và kế hoạch bữa ăn do các thành viên khác phụ trách. Catalog không cấp token và không tạo tài khoản quản trị.
+Auth/đăng nhập, quản lý nhóm, tủ lạnh, mua sắm, công thức và kế hoạch bữa ăn do các thành viên khác phụ trách. Catalog không cấp token. Quản lý tài khoản và quyền Admin hệ thống thuộc `src/admin/`; xem [tài liệu phân quyền](AUTHORIZATION.md).
 
 Trạng thái cập nhật 06/12/2026: các tính năng trên đã có code và test, đang chuẩn bị review/tích hợp. Build, 22 test nghiệp vụ, 7 test HTTP và kiểm tra Swagger 15 đường dẫn đã đạt trong lượt rà soát gần nhất. Đã kiểm tra kết nối PostgreSQL và sự tồn tại của các bảng bằng truy vấn chỉ đọc; chưa nghiệm thu CRUD, seed và Storage trên dịch vụ thật. Các vấn đề còn mở được liệt kê ở mục 10 và [VERIFICATION.md](VERIFICATION.md).
 
@@ -66,7 +66,7 @@ Phối hợp với Nam để thống nhất cấu hình Auth; không đưa khóa
 
 Gửi `Authorization: Bearer <accessToken>`. Nam cần phát hành JWT HS256 với `sub` là UUID người dùng và `exp` hợp lệ, ký bằng `JWT_ACCESS_TOKEN_SECRET`. Guard truy vấn database mỗi request: người dùng phải active, đã xác minh email. Quyền Admin lấy từ database, không tin claim do client cung cấp. Không cấu hình refresh-token secret giống access-token secret.
 
-Auth hiện tại chưa triển khai cấp JWT trong `login()`. Vì vậy Swagger/Postman cần access token kiểm thử hợp lệ hoặc chờ phần Auth hoàn thiện. Các test tự động tạo token và dữ liệu người dùng giả lập để kiểm tra Guard; điều đó không thay thế kiểm thử luồng đăng nhập thật. Không bỏ Guard để nghiệm thu API.
+Auth đã triển khai cấp access/refresh token trong `login()`. Các Guard xác thực JWT và đọc trạng thái tài khoản/quyền hiện tại từ database; không tin claim quyền do client gửi. Kiểm thử Swagger/Postman cần token lấy từ luồng đăng nhập hợp lệ. Không bỏ Guard để nghiệm thu API.
 
 | Đối tượng                                   | Đọc                    | Tạo/sửa/xóa     |
 | ------------------------------------------- | ---------------------- | --------------- |

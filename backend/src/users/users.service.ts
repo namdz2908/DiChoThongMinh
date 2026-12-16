@@ -136,21 +136,56 @@ export class UsersService {
   async deleteAccount(userId: string): Promise<{ message: string }> {
     const now = new Date();
 
-    await this.prisma.$transaction(async (transaction) => {
-      const deactivatedUser = await transaction.user.updateMany({
-        where: { id: userId, isActive: true },
-        data: { isActive: false },
-      });
+    try {
+      await this.prisma.$transaction(
+        async (transaction) => {
+          const user = await transaction.user.findUnique({
+            where: { id: userId },
+            select: { isActive: true, isSystemAdmin: true },
+          });
+          if (!user?.isActive) {
+            throw new NotFoundException(
+              'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa',
+            );
+          }
 
-      if (deactivatedUser.count !== 1) {
-        throw new NotFoundException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa');
+          if (user.isSystemAdmin) {
+            const activeAdminCount = await transaction.user.count({
+              where: { isSystemAdmin: true, isActive: true },
+            });
+            if (activeAdminCount <= 1) {
+              throw new ConflictException(
+                'Không thể vô hiệu hóa quản trị viên hệ thống cuối cùng',
+              );
+            }
+          }
+
+          const deactivatedUser = await transaction.user.updateMany({
+            where: { id: userId, isActive: true },
+            data: { isActive: false },
+          });
+
+          if (deactivatedUser.count !== 1) {
+            throw new NotFoundException(
+              'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa',
+            );
+          }
+
+          await transaction.authRefreshToken.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: now },
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error) {
+      if (this.hasPrismaErrorCode(error, 'P2034')) {
+        throw new ConflictException(
+          'Thao tác tài khoản xảy ra đồng thời; vui lòng tải lại và thử lại',
+        );
       }
-
-      await transaction.authRefreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now },
-      });
-    });
+      throw error;
+    }
 
     return { message: 'Tài khoản đã được vô hiệu hóa thành công' };
   }
