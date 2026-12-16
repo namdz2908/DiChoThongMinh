@@ -29,16 +29,28 @@ async function seed() {
     async (tx) => {
       // Serialize seed runs; never overwrite existing catalog data or create users/admins.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(4788006)::text`;
+      const unitIdsByAbbreviation = new Map<string, string>();
       for (const [name, abbreviation] of units) {
-        const existing = await tx.unit.findFirst({
-          where: {
-            OR: [
-              { name: { equals: name, mode: 'insensitive' } },
-              { abbreviation: { equals: abbreviation, mode: 'insensitive' } },
-            ],
-          },
-        });
-        if (!existing) await tx.unit.create({ data: { name, abbreviation } });
+        const [byName, byAbbreviation] = await Promise.all([
+          tx.unit.findFirst({
+            where: { name: { equals: name, mode: 'insensitive' } },
+          }),
+          tx.unit.findFirst({
+            where: {
+              abbreviation: { equals: abbreviation, mode: 'insensitive' },
+            },
+          }),
+        ]);
+        if (byName && byAbbreviation && byName.id !== byAbbreviation.id) {
+          throw new Error(
+            `Seed unit "${name}" (${abbreviation}) matches conflicting existing units`,
+          );
+        }
+        const unit =
+          byAbbreviation ??
+          byName ??
+          (await tx.unit.create({ data: { name, abbreviation } }));
+        unitIdsByAbbreviation.set(abbreviation, unit.id);
       }
       for (const [categoryName, name, abbreviation] of foods) {
         const category =
@@ -48,17 +60,14 @@ async function seed() {
               name: { equals: categoryName, mode: 'insensitive' },
             },
           })) ?? (await tx.category.create({ data: { name: categoryName } }));
-        const unit = await tx.unit.findFirstOrThrow({
-          where: {
-            abbreviation: { equals: abbreviation, mode: 'insensitive' },
-          },
-        });
+        const unitId = unitIdsByAbbreviation.get(abbreviation);
+        if (!unitId) throw new Error(`Seed unit "${abbreviation}" not found`);
         const existing = await tx.food.findFirst({
           where: { groupId: null, name: { equals: name, mode: 'insensitive' } },
         });
         if (!existing)
           await tx.food.create({
-            data: { name, categoryId: category.id, defaultUnitId: unit.id },
+            data: { name, categoryId: category.id, defaultUnitId: unitId },
           });
       }
     },

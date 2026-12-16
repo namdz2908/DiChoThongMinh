@@ -1,17 +1,45 @@
-# di_cho_thong_minh
+# Đi Chợ Thông Minh — Admin
 
-A new Flutter project.
+Flutter Web dashboard for system administrators. The app uses the backend
+authentication, admin-user, category, food, and unit APIs; it does not include
+production mock data.
 
-## Getting Started
+## Run locally
 
-This project is a starting point for a Flutter application.
+Start the backend, then run the frontend from this directory:
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run -d web-server --web-port 5173 --dart-define=API_BASE_URL=http://localhost:3000/it4788/
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+The backend must allow `http://localhost:5173` in its CORS configuration.
+Sign in with an active, email-verified System Admin account. A regular user is
+denied access by the backend and cannot use the admin screens.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+For a deployed frontend, pass the reachable backend URL (including `/it4788/`)
+as `API_BASE_URL` at build time:
+
+```powershell
+flutter build web --release --dart-define=API_BASE_URL=https://api.example.com/it4788/
+```
+
+Do not put credentials, tokens, or private environment values in
+`--dart-define`; the API base URL is public client configuration.
+
+## Sample catalog data
+
+The backend seed adds missing sample units, categories, and foods; it does not
+create a System Admin account. Run it only against a development/test database.
+In Windows PowerShell, run from `backend/`:
+
+```powershell
+npm.cmd run db:seed
+```
+
+## Verify
+
+```powershell
+flutter analyze
+flutter test
+```
