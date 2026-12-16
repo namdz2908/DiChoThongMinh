@@ -12,6 +12,7 @@ import { DatabaseModule } from '../database/prisma.module';
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
+    DatabaseModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => {
@@ -43,10 +44,9 @@ import { DatabaseModule } from '../database/prisma.module';
       inject: [ConfigService],
     }),
     MailModule,
-    DatabaseModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, JwtAuthGuard],
   exports: [JwtModule, JwtAuthGuard],
 })
-export class AuthModule { }
+export class AuthModule {}
