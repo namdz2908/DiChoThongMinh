@@ -7,10 +7,13 @@ import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './database/prisma.module';
 import { DevicesModule } from './devices/devices.module';
 import { FridgeModule } from './fridge/fridge.module';
-import { MailModule } from './mail/mail.module';
-import { NotificationsModule } from './notifications/notifications.module';
-import { UsersModule } from './users/users.module';
 import { GroupsModule } from './groups/groups.module';
+import { MailModule } from './mail/mail.module';
+import { MealPlansModule } from './meal-plans/meal-plans.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { RecipesModule } from './recipes/recipes.module';
+import { ShoppingModule } from './shopping/shopping.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -21,6 +24,9 @@ import { GroupsModule } from './groups/groups.module';
     UsersModule,
     GroupsModule,
     MailModule,
+    ShoppingModule,
+    RecipesModule,
+    MealPlansModule,
     DevicesModule,
     FridgeModule,
     NotificationsModule,

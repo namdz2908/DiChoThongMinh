@@ -219,6 +219,7 @@ model Unit {
   fridgeItems       FridgeItem[]
   shoppingItems     ShoppingListItem[]
   recipeIngredients RecipeIngredient[]
+  mealPlanItems     MealPlanItem[]
 
   // Case-insensitive unique indexes are maintained in the SQL migration.
   @@map("units")
@@ -593,6 +594,8 @@ model MealPlanItem {
   foodId     String?  @map("food_id") @db.Uuid
   recipeId   String?  @map("recipe_id") @db.Uuid
   servings   Decimal? @db.Decimal(8, 2)
+  quantity   Decimal? @db.Decimal(12, 3)
+  unitId     String?  @map("unit_id") @db.Uuid
   note       String?  @db.Text
   sortOrder  Int      @default(0) @map("sort_order")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -600,6 +603,7 @@ model MealPlanItem {
   mealPlan MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
   food     Food?    @relation(fields: [foodId], references: [id], onDelete: Restrict)
   recipe   Recipe?  @relation(fields: [recipeId], references: [id], onDelete: Restrict)
+  unit     Unit?    @relation(fields: [unitId], references: [id], onDelete: Restrict)
 
   @@index([mealPlanId, sortOrder], map: "meal_plan_items_meal_plan_idx")
   // The exactly-one-of-food-or-recipe check is maintained in the SQL migration.
