@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { GroupMemberRole } from '../../../generated/prisma/enums';
 import { GroupDomainService } from './group-domain.service';
 
 jest.mock('../../database/prisma.service', () => ({ PrismaService: class {} }));
@@ -43,6 +44,28 @@ describe('GroupDomainService', () => {
     await expect(
       service.assertMember({ userId: 'user-a', groupId: 'group-b' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('requires the group leader role for leader-only operations', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValue({ role: GroupMemberRole.MEMBER });
+    const prisma = {
+      groupMember: { findUnique },
+    };
+    const service = new GroupDomainService(prisma as never);
+    const context = { userId: 'user-a', groupId: 'group-a' };
+
+    await expect(service.assertLeader(context)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { groupId_userId: { groupId: 'group-a', userId: 'user-a' } },
+      select: { role: true },
+    });
+
+    findUnique.mockResolvedValue({ role: GroupMemberRole.LEADER });
+    await expect(service.assertLeader(context)).resolves.toBeUndefined();
   });
 
   it('does not expose a food owned by another group', async () => {

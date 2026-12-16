@@ -5,6 +5,7 @@
 - Mọi API nghiệp vụ yêu cầu access token hợp lệ. Tài khoản phải đang hoạt động và đã xác minh email.
 - `isSystemAdmin` là quyền quản trị toàn hệ thống; không lấy quyền từ dữ liệu do client gửi.
 - Trong nhóm gia đình, `LEADER` được quản lý thành viên và vai trò; `MEMBER` dùng dữ liệu nhóm theo quyền của từng nghiệp vụ.
+- Chỉ `LEADER` được phân công người mua: tạo danh sách kèm `assignedToUserId` hoặc đổi người nhận qua endpoint assignee. Thành viên vẫn có thể tạo/quản lý danh sách và mặt hàng không phân công.
 - Quyền Admin hệ thống không cho phép đọc hoặc sửa dữ liệu riêng của nhóm nếu Admin không phải thành viên nhóm.
 - Category/Food dùng chung, Unit và các API `/admin/*` hiện có chỉ cho System Admin ghi.
 

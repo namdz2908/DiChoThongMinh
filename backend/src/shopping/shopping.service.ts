@@ -40,6 +40,7 @@ export class ShoppingService {
   async create(context: RequestContext, dto: CreateShoppingListDto) {
     await this.domain.assertMember(context);
     this.validateListAmounts(dto.budgetAmount);
+    if (dto.assignedToUserId) await this.domain.assertLeader(context);
     await this.domain.assertAssignee(context.groupId, dto.assignedToUserId);
     for (const item of dto.items ?? [])
       await this.validateItem(context.groupId, item);
@@ -207,6 +208,7 @@ export class ShoppingService {
     id: string,
     dto: AssignShoppingListDto,
   ) {
+    await this.domain.assertLeader(context);
     const current = await this.requireOpen(context, id);
     await this.domain.assertAssignee(context.groupId, dto.assignedToUserId);
     if (current.assignedToUserId === dto.assignedToUserId) return current;

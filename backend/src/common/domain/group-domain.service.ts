@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { GroupMemberRole } from '../../../generated/prisma/enums';
 import { PrismaService } from '../../database/prisma.service';
 import type { RequestContext } from '../dto/pagination.dto';
 
@@ -41,6 +42,21 @@ export class GroupDomainService {
     });
     if (!membership) {
       throw new ForbiddenException('User is not a member of this group');
+    }
+  }
+
+  async assertLeader(context: RequestContext): Promise<void> {
+    const membership = await this.prisma.groupMember.findUnique({
+      where: {
+        groupId_userId: {
+          groupId: context.groupId,
+          userId: context.userId,
+        },
+      },
+      select: { role: true },
+    });
+    if (membership?.role !== GroupMemberRole.LEADER) {
+      throw new ForbiddenException('Group leader permission required');
     }
   }
 

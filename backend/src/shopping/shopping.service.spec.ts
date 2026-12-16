@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/client';
 import {
   ShoppingItemStatus,
@@ -10,6 +14,67 @@ jest.mock('../database/prisma.service', () => ({ PrismaService: class {} }));
 
 describe('ShoppingService state transitions', () => {
   const context = { userId: 'user-a', groupId: 'group-a' };
+
+  it('requires a leader to assign someone when creating a shopping list', async () => {
+    const domain = {
+      assertMember: jest.fn(),
+      assertLeader: jest
+        .fn()
+        .mockRejectedValue(new ForbiddenException('Group leader required')),
+      assertAssignee: jest.fn(),
+    };
+    const service = new ShoppingService({} as never, domain as never);
+
+    await expect(
+      service.create(context, {
+        name: 'Weekly groceries',
+        plannedDate: '2026-12-17',
+        assignedToUserId: 'user-b',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(domain.assertLeader).toHaveBeenCalledWith(context);
+    expect(domain.assertAssignee).not.toHaveBeenCalled();
+  });
+
+  it('allows a member to create a shopping list without assigning it', async () => {
+    const created = { id: 'list-a', name: 'Weekly groceries' };
+    const tx = {
+      shoppingList: { create: jest.fn().mockResolvedValue(created) },
+    };
+    const prisma = {
+      $transaction: jest.fn((action: (client: typeof tx) => unknown) =>
+        action(tx),
+      ),
+    };
+    const domain = {
+      assertMember: jest.fn(),
+      assertLeader: jest.fn(),
+      assertAssignee: jest.fn(),
+    };
+    const service = new ShoppingService(prisma as never, domain as never);
+
+    await expect(
+      service.create(context, {
+        name: 'Weekly groceries',
+        plannedDate: '2026-12-17',
+      }),
+    ).resolves.toEqual(created);
+    expect(domain.assertLeader).not.toHaveBeenCalled();
+  });
+
+  it('requires a leader to change a shopping list assignee', async () => {
+    const domain = {
+      assertLeader: jest
+        .fn()
+        .mockRejectedValue(new ForbiddenException('Group leader required')),
+    };
+    const service = new ShoppingService({} as never, domain as never);
+
+    await expect(
+      service.assign(context, 'list-a', { assignedToUserId: 'user-b' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(domain.assertLeader).toHaveBeenCalledWith(context);
+  });
 
   it('does not complete a list with pending items', async () => {
     const tx = {
@@ -125,7 +190,10 @@ describe('ShoppingService state transitions', () => {
         action(tx),
       ),
     };
-    const domain = { assertAssignee: jest.fn() };
+    const domain = {
+      assertAssignee: jest.fn(),
+      assertLeader: jest.fn(),
+    };
     const service = new ShoppingService(prisma as never, domain as never);
     jest.spyOn(service, 'findOne').mockResolvedValue({
       ...assigned,
@@ -135,6 +203,7 @@ describe('ShoppingService state transitions', () => {
     await expect(
       service.assign(context, 'list-a', { assignedToUserId: 'user-b' }),
     ).resolves.toEqual(assigned);
+    expect(domain.assertLeader).toHaveBeenCalledWith(context);
     expect(tx.notificationLog.create).toHaveBeenCalledWith({
       data: {
         userId: 'user-b',
