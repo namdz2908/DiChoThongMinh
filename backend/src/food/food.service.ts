@@ -63,6 +63,24 @@ export class FoodService {
     await this.access.read(actor, row.groupId);
     return row;
   }
+
+  async getByBarcode(actor: CatalogActor, barcode: string) {
+    const product = await this.db.packagedProduct.findUnique({
+      where: { barcode },
+      include: {
+        food: {
+          include: {
+            category: true,
+            defaultUnit: true,
+          },
+        },
+        packageUnit: true,
+      },
+    });
+    if (!product) throw new NotFoundException('Không tìm thấy sản phẩm');
+    await this.access.read(actor, product.food.groupId);
+    return product;
+  }
   private async relations(
     categoryId: string,
     defaultUnitId: string,

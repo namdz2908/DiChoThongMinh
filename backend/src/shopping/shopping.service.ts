@@ -21,6 +21,7 @@ import {
   TransitionShoppingListDto,
   UpdateShoppingItemDto,
   UpdateShoppingListDto,
+  BudgetOptimizationDto,
 } from './dto/shopping.dto';
 
 const listInclude = {
@@ -121,6 +122,129 @@ export class ShoppingService {
     });
     if (!list) throw new NotFoundException('Shopping list not found');
     return list;
+  }
+
+  async budgetPreview(
+    context: RequestContext,
+    id: string,
+    dto: BudgetOptimizationDto,
+  ) {
+    await this.domain.assertMember(context);
+    const budget = new Decimal(dto.budgetAmount);
+    if (budget.lt(0)) throw new BadRequestException('Budget cannot be negative');
+
+    const list = await this.prisma.shoppingList.findFirst({
+      where: { id, groupId: context.groupId },
+      include: listInclude,
+    });
+    if (!list) throw new NotFoundException('Shopping list not found');
+
+    const currency = dto.currency ?? list.currency;
+    const included: Array<{
+      itemId: string;
+      foodId: string;
+      foodName: string;
+      productId: string | null;
+      unitId: string;
+      unitName: string;
+      quantity: string;
+      estimatedUnitPrice: string;
+      estimatedCost: string;
+      source: 'ITEM' | 'PRODUCT' | 'FOOD';
+    }> = [];
+    const excluded: Array<{
+      itemId: string;
+      foodId: string;
+      foodName: string;
+      quantity: string;
+      reason: 'EXCEEDED_BUDGET' | 'NO_PRICE';
+    }> = [];
+    let estimatedCost = new Decimal(0);
+
+    for (const item of list.items) {
+      let unitPrice: Decimal | null = item.estimatedUnitPrice
+        ? new Decimal(item.estimatedUnitPrice)
+        : null;
+      let source: 'ITEM' | 'PRODUCT' | 'FOOD' = 'ITEM';
+
+      if (!unitPrice && item.productId) {
+        const productPrice = await this.prisma.foodPriceObservation.findFirst({
+          where: { productId: item.productId, currency },
+          orderBy: { observedAt: 'desc' },
+          select: { price: true },
+        });
+        if (productPrice) {
+          unitPrice = new Decimal(productPrice.price);
+          source = 'PRODUCT';
+        }
+      }
+
+      if (!unitPrice) {
+        const foodPrice = await this.prisma.foodPriceObservation.findFirst({
+          where: { foodId: item.foodId, currency },
+          orderBy: { observedAt: 'desc' },
+          select: { price: true },
+        });
+        if (foodPrice) {
+          unitPrice = new Decimal(foodPrice.price);
+          source = 'FOOD';
+        }
+      }
+
+      if (!unitPrice) {
+        excluded.push({
+          itemId: item.id,
+          foodId: item.foodId,
+          foodName: item.food.name,
+          quantity: item.quantityPlanned.toFixed(3),
+          reason: 'NO_PRICE',
+        });
+        continue;
+      }
+
+      const itemCost = unitPrice.mul(item.quantityPlanned);
+      if (estimatedCost.add(itemCost).lte(budget)) {
+        estimatedCost = estimatedCost.add(itemCost);
+        included.push({
+          itemId: item.id,
+          foodId: item.foodId,
+          foodName: item.food.name,
+          productId: item.productId,
+          unitId: item.unitId,
+          unitName: item.unit.abbreviation,
+          quantity: item.quantityPlanned.toFixed(3),
+          estimatedUnitPrice: unitPrice.toFixed(2),
+          estimatedCost: itemCost.toFixed(2),
+          source,
+        });
+      } else {
+        excluded.push({
+          itemId: item.id,
+          foodId: item.foodId,
+          foodName: item.food.name,
+          quantity: item.quantityPlanned.toFixed(3),
+          reason: 'EXCEEDED_BUDGET',
+        });
+      }
+    }
+
+    return {
+      shoppingListId: list.id,
+      budget: budget.toFixed(2),
+      currency,
+      estimatedCost: estimatedCost.toFixed(2),
+      remaining: budget.sub(estimatedCost).toFixed(2),
+      withinBudget: excluded.every((item) => item.reason !== 'EXCEEDED_BUDGET'),
+      included,
+      excluded,
+      policy: {
+        mutation: 'preview-only',
+        priceSource:
+          'item estimated price, then latest product price, then latest food price',
+        unpricedItems:
+          'excluded from estimated cost and require user confirmation',
+      },
+    };
   }
 
   async update(

@@ -26,6 +26,37 @@ export class MealSuggestionsService {
       throw new BadRequestException('Servings must be positive');
     }
 
+    let dietaryTagIds = dto.dietaryTagIds;
+    let allergenIds = dto.allergenIds;
+    if (!dietaryTagIds || !allergenIds) {
+      const preferenceClient = (
+        this.prisma as typeof this.prisma & {
+          userDietaryPreference?: {
+            findMany: (args: unknown) => Promise<Array<{ dietaryTagId: string }>>;
+          };
+          userAllergenAvoidance?: {
+            findMany: (args: unknown) => Promise<Array<{ allergenId: string }>>;
+          };
+        }
+      );
+      const preferences = preferenceClient.userDietaryPreference
+        ? await preferenceClient.userDietaryPreference.findMany({
+            where: { userId: context.userId },
+            select: { dietaryTagId: true },
+          })
+        : [];
+      const avoidances = preferenceClient.userAllergenAvoidance
+        ? await preferenceClient.userAllergenAvoidance.findMany({
+            where: { userId: context.userId },
+            select: { allergenId: true },
+          })
+        : [];
+      dietaryTagIds ??= preferences.map((item) => item.dietaryTagId);
+      allergenIds ??= avoidances.map((item) => item.allergenId);
+    }
+    dietaryTagIds ??= [];
+    allergenIds ??= [];
+
     const today = this.startOfUtcDay(new Date());
     const soon = new Date(today);
     soon.setUTCDate(soon.getUTCDate() + 3);
@@ -37,9 +68,19 @@ export class MealSuggestionsService {
         },
         include: {
           ingredients: {
-            include: { food: true, unit: true },
+            include: {
+              food: {
+                include: {
+                  allergens: { include: { allergen: true } },
+                  dietaryTags: { include: { dietaryTag: true } },
+                  nutrition: true,
+                },
+              },
+              unit: true,
+            },
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
           },
+          dietaryTags: { include: { dietaryTag: true } },
         },
       }),
       this.prisma.fridgeItem.findMany({
@@ -71,7 +112,26 @@ export class MealSuggestionsService {
       stock.set(key, current);
     }
 
-    const suggestions = recipes.map((recipe) => {
+    const eligibleRecipes = recipes.filter((recipe) => {
+      const recipeTags = new Set(
+        (recipe.dietaryTags ?? []).map((item) => item.dietaryTagId),
+      );
+      if (
+        dietaryTagIds.length > 0 &&
+        !dietaryTagIds.every((tagId) => recipeTags.has(tagId))
+      ) {
+        return false;
+      }
+      const avoid = new Set(allergenIds);
+      if (avoid.size === 0) return true;
+      return !recipe.ingredients.some((ingredient) =>
+        (ingredient.food?.allergens ?? []).some((item) =>
+          avoid.has(item.allergenId),
+        ),
+      );
+    });
+
+    const suggestions = eligibleRecipes.map((recipe) => {
       let factor = new Decimal(1);
       const warnings: string[] = [];
       if (requestedServings != null) {
@@ -131,6 +191,14 @@ export class MealSuggestionsService {
 
     return {
       suggestions: suggestions.slice(0, dto.maxResults ?? 10),
+      dietary: {
+        appliedTagIds: dietaryTagIds,
+        excludedAllergenIds: allergenIds,
+        source: dto.dietaryTagIds || dto.allergenIds
+          ? 'REQUEST'
+          : 'USER_PREFERENCES',
+        matchedRecipeCount: eligibleRecipes.length,
+      },
       policy: {
         mutation: 'preview-only; inventory is not changed',
         units:
@@ -138,7 +206,7 @@ export class MealSuggestionsService {
         expiry:
           'expired lots are ignored; lots expiring within three days are used as a ranking signal',
         dietaryPreferences:
-          'not applied in this MVP; dietary and allergen filtering is a later integration',
+          'recipe dietary tags and ingredient allergens are filtered using request values or saved user preferences',
       },
     };
   }

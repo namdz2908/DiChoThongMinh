@@ -68,4 +68,78 @@ describe('MealSuggestionsService', () => {
       }),
     );
   });
+
+  it('filters recipes by dietary tags and excluded allergens', async () => {
+    const prisma = {
+      recipe: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'recipe-safe',
+            name: 'Safe soup',
+            groupId: null,
+            servings: new Decimal(2),
+            dietaryTags: [{ dietaryTagId: 'vegan' }],
+            ingredients: [
+              {
+                foodId: 'carrot',
+                unitId: 'gram',
+                quantity: new Decimal(100),
+                food: {
+                  name: 'Carrot',
+                  allergens: [],
+                },
+                unit: { abbreviation: 'g' },
+              },
+            ],
+          },
+          {
+            id: 'recipe-risk',
+            name: 'Peanut soup',
+            groupId: null,
+            servings: new Decimal(2),
+            dietaryTags: [{ dietaryTagId: 'vegan' }],
+            ingredients: [
+              {
+                foodId: 'peanut',
+                unitId: 'gram',
+                quantity: new Decimal(100),
+                food: {
+                  name: 'Peanut',
+                  allergens: [{ allergenId: 'peanut' }],
+                },
+                unit: { abbreviation: 'g' },
+              },
+            ],
+          },
+        ]),
+      },
+      fridgeItem: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    };
+    const service = new MealSuggestionsService(
+      prisma as never,
+      { assertMember: jest.fn() } as never,
+    );
+
+    const result = await service.preview(
+      { userId: 'user-a', groupId: 'group-a' },
+      {
+        maxResults: 10,
+        dietaryTagIds: ['vegan'],
+        allergenIds: ['peanut'],
+      },
+    );
+
+    expect(result.suggestions.map((item) => item.recipeId)).toEqual([
+      'recipe-safe',
+    ]);
+    expect(result.dietary).toEqual(
+      expect.objectContaining({
+        appliedTagIds: ['vegan'],
+        excludedAllergenIds: ['peanut'],
+        matchedRecipeCount: 1,
+      }),
+    );
+  });
 });

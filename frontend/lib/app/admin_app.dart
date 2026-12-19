@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../features/admin/admin_cubit.dart';
 import '../features/admin/admin_repository.dart';
+import '../features/advanced/advanced_cubit.dart';
+import '../features/advanced/advanced_repository.dart';
 import '../features/auth/auth_cubit.dart';
 import 'admin_shell.dart';
 
@@ -54,10 +56,18 @@ class AdminApp extends StatelessWidget {
           case AuthStatus.signedOut:
             return LoginPage(message: state.message);
           case AuthStatus.signedIn:
-            return BlocProvider(
-              create: (context) =>
-                  AdminCubit(context.read<AdminRepository>())
-                    ..load(AdminSection.overview),
+            return MultiBlocProvider(
+              providers: [
+                BlocProvider(
+                  create: (context) =>
+                      AdminCubit(context.read<AdminRepository>())
+                        ..load(AdminSection.overview),
+                ),
+                BlocProvider(
+                  create: (context) =>
+                      AdvancedCubit(context.read<AdvancedRepository>()),
+                ),
+              ],
               child: AdminShell(admin: state.admin),
             );
         }
