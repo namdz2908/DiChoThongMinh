@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../core/api_client.dart';
+import '../../core/page_result.dart';
 import 'admin_models.dart';
 
 class AdminRepository {
@@ -89,11 +90,18 @@ class AdminRepository {
   }
 
   Future<DashboardStats> getDashboardStats() async {
-    final users = await getUsers(limit: 1);
-    final activeUsers = await getUsers(limit: 1, isActive: true);
-    final categories = await getCategories(limit: 1);
-    final foods = await getFoods(limit: 1);
-    final units = await getUnits(limit: 1);
+    final results = await Future.wait<Object>([
+      getUsers(limit: 1),
+      getUsers(limit: 1, isActive: true),
+      getCategories(limit: 1),
+      getFoods(limit: 1),
+      getUnits(limit: 1),
+    ]);
+    final users = results[0] as PageResult<AdminUser>;
+    final activeUsers = results[1] as PageResult<AdminUser>;
+    final categories = results[2] as PageResult<FoodCategory>;
+    final foods = results[3] as PageResult<FoodItem>;
+    final units = results[4] as PageResult<FoodUnit>;
     return DashboardStats(
       users: users.total,
       activeUsers: activeUsers.total,
