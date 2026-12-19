@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/api_client.dart';
+import '../core/page_result.dart';
 import '../features/admin/admin_cubit.dart';
 import '../features/admin/admin_models.dart';
 import '../features/admin/admin_repository.dart';
@@ -14,7 +15,7 @@ import '../features/auth/auth_repository.dart';
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key, required this.admin});
 
-  final AuthenticatedAdmin? admin;
+  final AuthenticatedUser? admin;
 
   @override
   State<AdminShell> createState() => _AdminShellState();
@@ -237,8 +238,8 @@ class _AdminShellState extends State<AdminShell> {
         repository.getCategories(limit: 100),
         repository.getUnits(limit: 100),
       ]);
-      categories = (results[0] as PageResult<FoodCategory>).data;
-      units = (results[1] as PageResult<FoodUnit>).data;
+      categories = (results[0] as PageResult<FoodCategory>).items;
+      units = (results[1] as PageResult<FoodUnit>).items;
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -390,7 +391,7 @@ class _SideNavigation extends StatelessWidget {
 
   final AdminSection selected;
   final ValueChanged<AdminSection> onSelected;
-  final AuthenticatedAdmin? admin;
+  final AuthenticatedUser? admin;
 
   @override
   Widget build(BuildContext context) {
@@ -586,7 +587,7 @@ class _NavItem extends StatelessWidget {
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.admin, required this.onLogout});
 
-  final AuthenticatedAdmin? admin;
+  final AuthenticatedUser? admin;
   final VoidCallback onLogout;
 
   @override
@@ -627,7 +628,7 @@ class _TopBar extends StatelessWidget {
 class _MobileAccountBar extends StatelessWidget {
   const _MobileAccountBar({required this.admin, required this.onLogout});
 
-  final AuthenticatedAdmin? admin;
+  final AuthenticatedUser? admin;
   final VoidCallback onLogout;
 
   @override

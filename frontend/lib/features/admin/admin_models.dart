@@ -1,28 +1,3 @@
-class PageResult<T> {
-  const PageResult({required this.data, required this.total});
-
-  final List<T> data;
-  final int total;
-
-  factory PageResult.fromJson(
-    Object? value,
-    T Function(Map<String, dynamic>) decode,
-  ) {
-    if (value is! Map || value['data'] is! List || value['meta'] is! Map) {
-      throw const FormatException('Invalid paginated API response');
-    }
-    final data = (value['data'] as List)
-        .map((item) => decode(_jsonMap(item)))
-        .toList();
-    final meta = _jsonMap(value['meta']);
-    final total = meta['total'];
-    if (total is! int) {
-      throw const FormatException('Pagination total is missing');
-    }
-    return PageResult(data: data, total: total);
-  }
-}
-
 class AdminUser {
   const AdminUser({
     required this.id,

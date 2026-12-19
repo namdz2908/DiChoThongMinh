@@ -500,23 +500,7 @@ export class ShoppingService {
     dto: UpdateShoppingItemDto,
   ) {
     await this.requireOpen(context, listId);
-    const current = await this.prisma.shoppingListItem.findFirst({
-      where: { id: itemId, listId, groupId: context.groupId },
-    });
-    if (!current) throw new NotFoundException('Shopping item not found');
-    const foodId = dto.foodId ?? current.foodId;
-    await this.validateItem(context.groupId, {
-      foodId,
-      unitId: dto.unitId ?? current.unitId,
-      productId:
-        dto.productId === undefined ? current.productId : dto.productId,
-      quantityPlanned:
-        dto.quantityPlanned ?? current.quantityPlanned.toString(),
-    });
     const status = dto.status as ShoppingItemStatus | undefined;
-    const effectiveStatus = status ?? current.status;
-    const purchasedQuantity =
-      dto.quantityPurchased ?? current.quantityPurchased?.toString();
     if (
       dto.quantityPurchased != null &&
       new Decimal(dto.quantityPurchased).lt(0)
@@ -525,14 +509,6 @@ export class ShoppingService {
     }
     if (dto.actualUnitPrice != null && new Decimal(dto.actualUnitPrice).lt(0)) {
       throw new BadRequestException('Actual price cannot be negative');
-    }
-    if (
-      effectiveStatus === ShoppingItemStatus.PURCHASED &&
-      (!purchasedQuantity || new Decimal(purchasedQuantity).lte(0))
-    ) {
-      throw new BadRequestException(
-        'Purchased items require a positive purchased quantity',
-      );
     }
     const clearsPurchase =
       status === ShoppingItemStatus.PENDING ||
@@ -552,6 +528,35 @@ export class ShoppingService {
             throw new ConflictException(
               'Only open shopping lists can be modified',
             );
+          // Read the item in the same Serializable transaction as its write.
+          // PostgreSQL's updated_at trigger stores microseconds, whereas a JS
+          // Date has millisecond precision; equality on a round-tripped Date
+          // falsely rejects a second, sequential update. Serializable detects
+          // competing writes without losing that database precision.
+          const current = await tx.shoppingListItem.findFirst({
+            where: { id: itemId, listId, groupId: context.groupId },
+          });
+          if (!current) throw new NotFoundException('Shopping item not found');
+          const foodId = dto.foodId ?? current.foodId;
+          await this.validateItem(context.groupId, {
+            foodId,
+            unitId: dto.unitId ?? current.unitId,
+            productId:
+              dto.productId === undefined ? current.productId : dto.productId,
+            quantityPlanned:
+              dto.quantityPlanned ?? current.quantityPlanned.toString(),
+          });
+          const effectiveStatus = status ?? current.status;
+          const purchasedQuantity =
+            dto.quantityPurchased ?? current.quantityPurchased?.toString();
+          if (
+            effectiveStatus === ShoppingItemStatus.PURCHASED &&
+            (!purchasedQuantity || new Decimal(purchasedQuantity).lte(0))
+          ) {
+            throw new BadRequestException(
+              'Purchased items require a positive purchased quantity',
+            );
+          }
           const duplicate = await tx.shoppingListItem.findFirst({
             where: {
               listId,
@@ -573,7 +578,6 @@ export class ShoppingService {
               id: itemId,
               listId,
               groupId: context.groupId,
-              updatedAt: current.updatedAt,
             },
             data: {
               foodId: dto.foodId,

@@ -1,8 +1,9 @@
-# Đi Chợ Thông Minh — Admin
+# Đi Chợ Thông Minh
 
-Flutter Web dashboard for system administrators. The app uses the backend
-authentication, admin-user, category, food, and unit APIs; it does not include
-production mock data.
+Flutter app cho người dùng trên mobile/tablet và Admin console responsive
+trên web. Route `/` dành cho app người dùng; route `/admin` kiểm tra quyền
+System Admin riêng. Đăng nhập user thường không bị coi là thất bại
+chỉ vì tài khoản không có quyền Admin.
 
 ## Run locally
 
@@ -14,8 +15,10 @@ flutter run -d web-server --web-port 5173 --dart-define=API_BASE_URL=http://loca
 ```
 
 The backend must allow `http://localhost:5173` in its CORS configuration.
-Sign in with an active, email-verified System Admin account. A regular user is
-denied access by the backend and cannot use the admin screens.
+Mở `http://localhost:5173/` cho app người dùng. Mở route `/admin` cho
+Admin console và đăng nhập bằng tài khoản System Admin đang hoạt động,
+đã xác minh email. User thường vẫn giữ phiên đăng nhập khi bị từ
+chối truy cập `/admin`.
 
 For a deployed frontend, pass the reachable backend URL (including `/it4788/`)
 as `API_BASE_URL` at build time:
@@ -43,3 +46,35 @@ npm.cmd run db:seed
 flutter analyze
 flutter test
 ```
+
+For Chrome tests on Windows with Flutter 3.47.6, run from `frontend/`:
+
+```powershell
+flutter pub get
+.\tool\test_chrome.ps1                    # Fridge tests
+.\tool\test_chrome.ps1 -TestPaths test    # All frontend tests
+```
+
+The Chrome runner needs the `test` dev dependency. This SDK also turns URL
+paths into Windows paths in its CanvasKit handler and test selector, causing
+404s and tests to stall before starting. The script builds a cached copy of
+`flutter_tools` with URL paths preserved, and uses an ASCII junction to this
+checkout. It leaves the installed SDK and the generated project package config
+unchanged. The temporary junction is retained for native-asset hooks and reuse.
+
+The script finds Flutter on PATH, via `FLUTTER_ROOT`, or in `$env:USERPROFILE\flutter`.
+For another SDK/Chrome location, pass `-FlutterRoot` and `-ChromeExecutable`.
+The compatibility patch checks its expected SDK source before applying; review
+it when upgrading Flutter. Flutter's ordinary native test command stays `flutter test`.
+
+## Real API/database verification
+
+From `backend/`, run `node tool/run-live-modules.cjs` after installing the
+Backend/Frontend dependencies. This Windows runner starts its own PostgreSQL
+database and the actual Nest app, registers/verifies test accounts through a
+local TLS email receiver, then runs 18 Flutter repository integration scenarios.
+It also checks database invariants and confirms both preview APIs do not write
+to business tables. It does not use the Supabase URL in the existing `.env`.
+
+The native live suite is under `tool/live_api/`, separate from the ordinary
+unit/widget/Chrome suite. See [results, fixes and prerequisites](../backend/docs/live-api-verification.md).

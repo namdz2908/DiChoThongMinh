@@ -1,0 +1,11 @@
+export 'shopping_cubit.dart';
+export 'shopping_detail_page.dart';
+export 'shopping_item_form_page.dart';
+export 'shopping_list_form_page.dart';
+export 'shopping_models.dart';
+export 'shopping_page.dart';
+export 'shopping_repository.dart';
+export 'shopping_suggestions_models.dart';
+export 'shopping_suggestions_repository.dart';
+export 'shopping_suggestions_cubit.dart';
+export 'shopping_suggestions_page.dart';
