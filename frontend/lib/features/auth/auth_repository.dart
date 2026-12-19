@@ -3,11 +3,16 @@ import 'package:dio/dio.dart';
 import '../../core/api_client.dart';
 import '../../core/token_storage.dart';
 
-class AuthenticatedAdmin {
-  const AuthenticatedAdmin({required this.id, required this.email});
+class AuthenticatedUser {
+  const AuthenticatedUser({
+    required this.id,
+    required this.email,
+    required this.fullName,
+  });
 
   final String id;
   final String email;
+  final String fullName;
 }
 
 class AuthRepository {
@@ -16,7 +21,7 @@ class AuthRepository {
   final ApiClient api;
   final TokenStorage storage;
 
-  Future<AuthenticatedAdmin> login({
+  Future<AuthenticatedUser> login({
     required String email,
     required String password,
   }) async {
@@ -41,25 +46,62 @@ class AuthRepository {
         accessToken: payload['accessToken'] as String,
         refreshToken: payload['refreshToken'] as String,
       );
-      return AuthenticatedAdmin(
+      return AuthenticatedUser(
         id: user['id'] as String,
         email: user['email'] as String,
+        fullName: user['fullName'] is String ? user['fullName'] as String : '',
       );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
   }
 
-  Future<AuthenticatedAdmin> getCurrentUser() async {
+  Future<AuthenticatedUser> getCurrentUser() async {
     try {
       final response = await api.dio.get<dynamic>('user');
       final user = response.data;
       if (user is! Map || user['id'] is! String || user['email'] is! String) {
         throw const FormatException('Invalid profile response');
       }
-      return AuthenticatedAdmin(
+      return AuthenticatedUser(
         id: user['id'] as String,
         email: user['email'] as String,
+        fullName: user['fullName'] is String ? user['fullName'] as String : '',
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> register({
+    required String email,
+    required String password,
+    required String name,
+  }) async {
+    try {
+      await api.dio.post<void>(
+        'user',
+        data: {
+          'email': email.trim().toLowerCase(),
+          'password': password,
+          'name': name.trim(),
+        },
+        options: Options(extra: {'skipAuth': true}),
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await api.dio.post<void>(
+        'user/verify-email',
+        data: {'email': email.trim().toLowerCase(), 'code': code.trim()},
+        options: Options(extra: {'skipAuth': true}),
       );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:di_cho_thong_minh/features/admin/admin_models.dart';
+import 'package:di_cho_thong_minh/core/page_result.dart';
 
 void main() {
   group('Admin API models', () {
@@ -21,8 +22,8 @@ void main() {
       }, AdminUser.fromJson);
 
       expect(result.total, 1);
-      expect(result.data.single.email, 'admin@example.com');
-      expect(result.data.single.isSystemAdmin, isTrue);
+      expect(result.items.single.email, 'admin@example.com');
+      expect(result.items.single.isSystemAdmin, isTrue);
     });
 
     test('rejects a response without pagination metadata', () {

@@ -100,7 +100,7 @@ class AdminCubit extends Cubit<AdminState> {
           emit(
             state.copyWith(
               isLoading: false,
-              users: result.data,
+              users: result.items,
               total: result.total,
             ),
           );
@@ -115,7 +115,7 @@ class AdminCubit extends Cubit<AdminState> {
           emit(
             state.copyWith(
               isLoading: false,
-              categories: result.data,
+              categories: result.items,
               total: result.total,
             ),
           );
@@ -130,7 +130,7 @@ class AdminCubit extends Cubit<AdminState> {
           emit(
             state.copyWith(
               isLoading: false,
-              foods: result.data,
+              foods: result.items,
               total: result.total,
             ),
           );
