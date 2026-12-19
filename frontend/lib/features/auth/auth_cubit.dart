@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/api_client.dart';
-import '../admin/admin_repository.dart';
 import 'auth_repository.dart';
 
 enum AuthStatus { checking, signedOut, signedIn }
@@ -10,63 +9,73 @@ enum AuthStatus { checking, signedOut, signedIn }
 class AuthState {
   const AuthState({
     this.status = AuthStatus.checking,
-    this.admin,
+    this.user,
     this.message,
+    this.isSubmitting = false,
+    this.verificationEmail,
   });
 
   final AuthStatus status;
-  final AuthenticatedAdmin? admin;
+  final AuthenticatedUser? user;
   final String? message;
+  final bool isSubmitting;
+  final String? verificationEmail;
 
   AuthState copyWith({
     AuthStatus? status,
-    AuthenticatedAdmin? admin,
+    AuthenticatedUser? user,
     String? message,
+    bool? isSubmitting,
+    String? verificationEmail,
     bool clearMessage = false,
+    bool clearVerificationEmail = false,
   }) => AuthState(
     status: status ?? this.status,
-    admin: admin ?? this.admin,
+    user: user ?? this.user,
     message: clearMessage ? null : message ?? this.message,
+    isSubmitting: isSubmitting ?? this.isSubmitting,
+    verificationEmail: clearVerificationEmail
+        ? null
+        : verificationEmail ?? this.verificationEmail,
   );
 }
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._auth, this._admin) : super(const AuthState());
+  AuthCubit(this._auth) : super(const AuthState());
 
   final AuthRepository _auth;
-  final AdminRepository _admin;
 
   Future<void> restoreSession() async {
     try {
-      final token = await _auth.storage.readAccessToken();
-      if (token == null) {
+      final accessToken = await _auth.storage.readAccessToken();
+      final refreshToken = await _auth.storage.readRefreshToken();
+      if (accessToken == null && refreshToken == null) {
         emit(const AuthState(status: AuthStatus.signedOut));
         return;
       }
-      await _admin.verifyAdminAccess();
-      final admin = await _auth.getCurrentUser();
+      final user = await _auth.getCurrentUser();
       emit(
         state.copyWith(
           status: AuthStatus.signedIn,
-          admin: admin,
+          user: user,
           clearMessage: true,
         ),
       );
     } on ApiException catch (error) {
-      if (error.statusCode == 401 || error.statusCode == 403) {
+      if (error.statusCode == 401) {
         await _auth.clearSession();
       }
       emit(AuthState(status: AuthStatus.signedOut, message: error.message));
     } on FormatException {
       emit(
-        const AuthState(
+        AuthState(
           status: AuthStatus.signedOut,
           message: 'Máy chủ trả về dữ liệu không đúng định dạng.',
         ),
       );
     } on PlatformException {
       emit(
-        const AuthState(
+        AuthState(
           status: AuthStatus.signedOut,
           message: 'Không thể truy cập vùng lưu phiên đăng nhập.',
         ),
@@ -75,27 +84,102 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> login(String email, String password) async {
-    emit(state.copyWith(status: AuthStatus.checking, clearMessage: true));
+    emit(state.copyWith(isSubmitting: true, clearMessage: true));
     try {
-      final admin = await _auth.login(email: email, password: password);
-      await _admin.verifyAdminAccess();
-      emit(AuthState(status: AuthStatus.signedIn, admin: admin));
+      final user = await _auth.login(email: email, password: password);
+      emit(AuthState(status: AuthStatus.signedIn, user: user));
     } on ApiException catch (error) {
       await _auth.clearSession();
-      emit(AuthState(status: AuthStatus.signedOut, message: error.message));
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          message: error.message,
+          verificationEmail: state.verificationEmail,
+        ),
+      );
     } on FormatException {
       await _auth.clearSession();
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          message: 'Máy chủ trả về dữ liệu không đúng định dạng.',
+          verificationEmail: state.verificationEmail,
+        ),
+      );
+    } on PlatformException {
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          message: 'Không thể lưu phiên đăng nhập an toàn trên thiết bị.',
+          verificationEmail: state.verificationEmail,
+        ),
+      );
+    }
+  }
+
+  Future<void> register({
+    required String email,
+    required String password,
+    required String name,
+  }) async {
+    emit(state.copyWith(isSubmitting: true, clearMessage: true));
+    try {
+      await _auth.register(email: email, password: password, name: name);
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          verificationEmail: email.trim().toLowerCase(),
+          message: 'Tài khoản đã được tạo. Hãy nhập mã xác minh trong email.',
+        ),
+      );
+    } on ApiException catch (error) {
+      emit(AuthState(status: AuthStatus.signedOut, message: error.message));
+    } on FormatException {
       emit(
         const AuthState(
           status: AuthStatus.signedOut,
           message: 'Máy chủ trả về dữ liệu không đúng định dạng.',
         ),
       );
-    } on PlatformException {
+    }
+  }
+
+  Future<bool> verifyEmail(String code) async {
+    final email = state.verificationEmail;
+    if (email == null) return false;
+    emit(state.copyWith(isSubmitting: true, clearMessage: true));
+    try {
+      await _auth.verifyEmail(email: email, code: code);
       emit(
         const AuthState(
           status: AuthStatus.signedOut,
-          message: 'Không thể lưu phiên đăng nhập an toàn trên thiết bị.',
+          message: 'Xác minh email thành công. Bạn có thể đăng nhập.',
+        ),
+      );
+      return true;
+    } on ApiException catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          message: error.message,
+          verificationEmail: email,
+        ),
+      );
+      return false;
+    }
+  }
+
+  void cancelVerification() {
+    emit(const AuthState(status: AuthStatus.signedOut));
+  }
+
+  Future<void> expireSession() async {
+    await _auth.clearSession();
+    if (!isClosed) {
+      emit(
+        const AuthState(
+          status: AuthStatus.signedOut,
+          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
         ),
       );
     }
