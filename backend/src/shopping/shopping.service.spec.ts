@@ -143,7 +143,10 @@ describe('ShoppingService state transitions', () => {
   });
 
   it('does not allow a purchased item to be changed to zero quantity implicitly', async () => {
-    const prisma = {
+    const tx = {
+      shoppingList: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'list-a' }),
+      },
       shoppingListItem: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'item-a',
@@ -155,6 +158,11 @@ describe('ShoppingService state transitions', () => {
           status: ShoppingItemStatus.PURCHASED,
         }),
       },
+    };
+    const prisma = {
+      $transaction: jest.fn((action: (client: typeof tx) => unknown) =>
+        action(tx),
+      ),
     };
     const domain = {
       assertFood: jest.fn(),
