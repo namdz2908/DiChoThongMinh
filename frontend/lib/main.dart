@@ -5,6 +5,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'app/app.dart';
 import 'core/api_client.dart';
 import 'core/token_storage.dart';
+import 'features/advanced/advanced_repository.dart';
 import 'features/admin/admin_repository.dart';
 import 'features/auth/auth_cubit.dart';
 import 'features/auth/auth_repository.dart';
@@ -17,6 +18,7 @@ void main() {
   final storage = TokenStorage();
   final api = ApiClient(tokenStorage: storage);
   final adminRepository = AdminRepository(api);
+  final advancedRepository = AdvancedRepository(api);
   final authRepository = AuthRepository(api, storage);
   final groupRepository = GroupRepository(api);
   final userRepository = UserRepository(api);
@@ -27,6 +29,7 @@ void main() {
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: adminRepository),
+        RepositoryProvider.value(value: advancedRepository),
         RepositoryProvider.value(value: authRepository),
         RepositoryProvider.value(value: groupRepository),
         RepositoryProvider.value(value: userRepository),

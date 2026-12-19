@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../features/admin/admin_access_cubit.dart';
 import '../features/admin/admin_cubit.dart';
 import '../features/admin/admin_repository.dart';
+import '../features/advanced/advanced_cubit.dart';
+import '../features/advanced/advanced_repository.dart';
 import '../features/auth/auth_cubit.dart';
 import '../features/auth/auth_page.dart';
 import 'admin_shell.dart';
@@ -43,10 +45,18 @@ class _AdminAccessGate extends StatelessWidget {
                 message: 'Đang kiểm tra quyền quản trị...',
               );
             case AdminAccessStatus.allowed:
-              return BlocProvider(
-                create: (context) =>
-                    AdminCubit(context.read<AdminRepository>())
-                      ..load(AdminSection.overview),
+              return MultiBlocProvider(
+                providers: [
+                  BlocProvider(
+                    create: (context) =>
+                        AdminCubit(context.read<AdminRepository>())
+                          ..load(AdminSection.overview),
+                  ),
+                  BlocProvider(
+                    create: (context) =>
+                        AdvancedCubit(context.read<AdvancedRepository>()),
+                  ),
+                ],
                 child: AdminShell(admin: context.read<AuthCubit>().state.user),
               );
             case AdminAccessStatus.denied:

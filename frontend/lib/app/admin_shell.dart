@@ -8,6 +8,7 @@ import '../core/page_result.dart';
 import '../features/admin/admin_cubit.dart';
 import '../features/admin/admin_models.dart';
 import '../features/admin/admin_repository.dart';
+import '../features/advanced/advanced_page.dart';
 import '../features/auth/auth_cubit.dart';
 import '../features/auth/auth_repository.dart';
 
@@ -608,6 +609,13 @@ class _TopBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         IconButton(
+          tooltip: 'Tính năng nâng cao',
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const AdvancedPage())),
+          icon: const Icon(Icons.auto_awesome_outlined),
+        ),
+        IconButton(
           tooltip: 'Đăng xuất',
           onPressed: onLogout,
           icon: const Icon(Icons.logout_rounded),
@@ -637,6 +645,13 @@ class _MobileAccountBar extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
+        ),
+        IconButton(
+          tooltip: 'Tính năng nâng cao',
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const AdvancedPage())),
+          icon: const Icon(Icons.auto_awesome_outlined),
         ),
         IconButton(
           tooltip: 'Đăng xuất',

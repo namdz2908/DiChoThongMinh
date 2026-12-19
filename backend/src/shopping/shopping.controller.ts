@@ -22,6 +22,7 @@ import {
   TransitionShoppingListDto,
   UpdateShoppingItemDto,
   UpdateShoppingListDto,
+  BudgetOptimizationDto,
 } from './dto/shopping.dto';
 import { ShoppingService } from './shopping.service';
 
@@ -97,6 +98,19 @@ export class ShoppingController {
     @Body() dto: AssignShoppingListDto,
   ) {
     return this.shopping.assign(
+      await this.domain.contextForUser(request.user.id),
+      id,
+      dto,
+    );
+  }
+
+  @Post(':id/budget-preview')
+  async budgetPreview(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: BudgetOptimizationDto,
+  ) {
+    return this.shopping.budgetPreview(
       await this.domain.contextForUser(request.user.id),
       id,
       dto,

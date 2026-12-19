@@ -192,3 +192,15 @@ export class ShoppingListQueryDto extends PaginationDto {
   @IsDateString({ strict: true })
   to?: string;
 }
+
+export class BudgetOptimizationDto {
+  @IsNumberString()
+  budgetAmount!: string;
+
+  @IsOptional()
+  @Transform(upper)
+  @IsString()
+  @Length(3, 3)
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+}

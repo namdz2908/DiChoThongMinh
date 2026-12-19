@@ -28,6 +28,12 @@ export class FoodController {
   @Get() list(@Actor() actor: CatalogActor, @Query() query: FoodQueryDto) {
     return this.service.list(actor, query);
   }
+  @Get('barcode/:barcode') getByBarcode(
+    @Actor() actor: CatalogActor,
+    @Param('barcode') barcode: string,
+  ) {
+    return this.service.getByBarcode(actor, barcode);
+  }
   @Get(':id') get(
     @Actor() actor: CatalogActor,
     @Param('id', ParseUUIDPipe) id: string,

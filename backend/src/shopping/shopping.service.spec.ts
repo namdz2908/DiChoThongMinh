@@ -222,4 +222,58 @@ describe('ShoppingService state transitions', () => {
       },
     });
   });
+
+  it('creates a budget preview and excludes items that exceed the remaining budget', async () => {
+    const prisma = {
+      shoppingList: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'list-a',
+          currency: 'VND',
+          items: [
+            {
+              id: 'item-a',
+              foodId: 'food-a',
+              food: { name: 'Rice' },
+              productId: null,
+              unitId: 'unit-a',
+              unit: { abbreviation: 'kg' },
+              quantityPlanned: new Decimal(2),
+              estimatedUnitPrice: new Decimal(20),
+            },
+            {
+              id: 'item-b',
+              foodId: 'food-b',
+              food: { name: 'Milk' },
+              productId: null,
+              unitId: 'unit-b',
+              unit: { abbreviation: 'l' },
+              quantityPlanned: new Decimal(2),
+              estimatedUnitPrice: new Decimal(30),
+            },
+          ],
+        }),
+      },
+      foodPriceObservation: {
+        findFirst: jest.fn(),
+      },
+    };
+    const service = new ShoppingService(prisma as never, {
+      assertMember: jest.fn(),
+    } as never);
+
+    const result = await service.budgetPreview(context, 'list-a', {
+      budgetAmount: '50',
+      currency: 'VND',
+    });
+
+    expect(result.estimatedCost).toBe('40.00');
+    expect(result.remaining).toBe('10.00');
+    expect(result.included.map((item) => item.itemId)).toEqual(['item-a']);
+    expect(result.excluded).toEqual([
+      expect.objectContaining({
+        itemId: 'item-b',
+        reason: 'EXCEEDED_BUDGET',
+      }),
+    ]);
+  });
 });
