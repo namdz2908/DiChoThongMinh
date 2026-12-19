@@ -21,7 +21,11 @@ enum ApiFailureType {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message, {required this.type, this.statusCode});
+  const ApiException(
+    this.message, {
+    this.type = ApiFailureType.unknown,
+    this.statusCode,
+  });
 
   final String message;
   final ApiFailureType type;
@@ -157,7 +161,6 @@ class ApiClient {
           try {
             final token = await _refreshAccessToken();
             if (token == null) {
-              await tokenStorage.clear();
               handler.next(error);
               return;
             }
