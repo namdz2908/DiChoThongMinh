@@ -100,6 +100,32 @@ class _GroupDetails extends StatelessWidget {
     child: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (state.groups.length > 1)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: state.groupId,
+                  items: state.groups
+                      .map(
+                        (group) => DropdownMenuItem(
+                          value: group.id,
+                          child: Text(group.name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (groupId) {
+                    if (groupId != null) {
+                      context.read<GroupCubit>().switchGroup(groupId);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+        if (state.groups.length > 1) const SizedBox(height: 12),
         Card(
           child: ListTile(
             leading: const CircleAvatar(child: Icon(Icons.groups_outlined)),

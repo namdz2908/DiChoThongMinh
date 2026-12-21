@@ -32,15 +32,6 @@ export class GroupsService {
     }
 
     return this.runSerializable(async (transaction) => {
-      const existingMembership = await transaction.groupMember.findFirst({
-        where: { userId },
-        select: { groupId: true },
-      });
-
-      if (existingMembership) {
-        throw new ConflictException('Bạn đã thuộc về một nhóm');
-      }
-
       return transaction.familyGroup.create({
         data: {
           name,
@@ -61,12 +52,16 @@ export class GroupsService {
           },
         },
       });
-    }, 'Bạn đã thuộc về một nhóm; vui lòng tải lại và thử lại');
+    });
   }
 
   async addMember(userId: string, groupMemberDto: GroupMemberDto) {
     return this.runSerializable(async (transaction) => {
-      const leader = await this.requireLeader(transaction, userId);
+      const leader = await this.requireLeader(
+        transaction,
+        userId,
+        groupMemberDto.groupId,
+      );
       const target = await this.findUserByUsername(
         transaction,
         groupMemberDto.username,
@@ -76,13 +71,15 @@ export class GroupsService {
         throw new NotFoundException('Không tìm thấy người dùng đang hoạt động');
       }
 
-      const existingMembership = await transaction.groupMember.findFirst({
-        where: { userId: target.id },
+      const existingMembership = await transaction.groupMember.findUnique({
+        where: {
+          groupId_userId: { groupId: leader.groupId, userId: target.id },
+        },
         select: { groupId: true },
       });
 
       if (existingMembership) {
-        throw new ConflictException('Người này đã thuộc về một nhóm');
+        throw new ConflictException('Người này đã thuộc về nhóm này');
       }
 
       return transaction.groupMember.create({
@@ -98,12 +95,16 @@ export class GroupsService {
           user: { select: memberUserSelect },
         },
       });
-    }, 'Người này vừa được thêm vào một nhóm khác; vui lòng thử lại');
+    });
   }
 
   async removeMember(userId: string, groupMemberDto: GroupMemberDto) {
     return this.runSerializable(async (transaction) => {
-      const leader = await this.requireLeader(transaction, userId);
+      const leader = await this.requireLeader(
+        transaction,
+        userId,
+        groupMemberDto.groupId,
+      );
       const target = await this.findUserByUsername(
         transaction,
         groupMemberDto.username,
@@ -142,10 +143,32 @@ export class GroupsService {
     });
   }
 
-  async getMembers(userId: string) {
+  async listGroups(userId: string) {
     const memberships = await this.prisma.groupMember.findMany({
       where: { userId },
-      take: 2,
+      orderBy: { joinedAt: 'asc' },
+      select: {
+        role: true,
+        joinedAt: true,
+        group: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+    return memberships.map((membership) => ({
+      id: membership.group.id,
+      name: membership.group.name,
+      role: membership.role,
+      joinedAt: membership.joinedAt,
+    }));
+  }
+
+  async getMembers(userId: string, groupId?: string) {
+    const memberships = await this.prisma.groupMember.findMany({
+      where: { userId },
       select: {
         groupId: true,
         group: { select: { name: true } },
@@ -155,13 +178,18 @@ export class GroupsService {
     if (memberships.length === 0) {
       throw new NotFoundException('Bạn chưa thuộc về nhóm nào');
     }
-    if (memberships.length > 1) {
-      throw new ConflictException(
-        'Tài khoản thuộc nhiều nhóm; cần xử lý membership trước',
+    let membership;
+    if (groupId) {
+      membership = memberships.find((item) => item.groupId === groupId);
+      if (!membership)
+        throw new ForbiddenException('Bạn không thuộc nhóm được chọn');
+    } else if (memberships.length === 1) {
+      membership = memberships[0];
+    } else {
+      throw new BadRequestException(
+        'Tài khoản thuộc nhiều nhóm; vui lòng cung cấp groupId',
       );
     }
-
-    const membership = memberships[0];
 
     const members = await this.prisma.groupMember.findMany({
       where: { groupId: membership.groupId },
@@ -185,7 +213,11 @@ export class GroupsService {
     updateGroupMemberRoleDto: UpdateGroupMemberRoleDto,
   ) {
     return this.runSerializable(async (transaction) => {
-      const leader = await this.requireLeader(transaction, userId);
+      const leader = await this.requireLeader(
+        transaction,
+        userId,
+        updateGroupMemberRoleDto.groupId,
+      );
       const target = await this.findUserByUsername(
         transaction,
         updateGroupMemberRoleDto.username,
@@ -242,23 +274,28 @@ export class GroupsService {
   private async requireLeader(
     transaction: Prisma.TransactionClient,
     userId: string,
+    selectedGroupId?: string,
   ) {
     const memberships = await transaction.groupMember.findMany({
       where: { userId },
-      take: 2,
       select: { groupId: true, role: true },
     });
 
     if (memberships.length === 0) {
       throw new NotFoundException('Bạn chưa thuộc về nhóm nào');
     }
-    if (memberships.length > 1) {
-      throw new ConflictException(
-        'Tài khoản thuộc nhiều nhóm; cần xử lý membership trước',
+    let membership;
+    if (selectedGroupId) {
+      membership = memberships.find((item) => item.groupId === selectedGroupId);
+      if (!membership)
+        throw new ForbiddenException('Bạn không thuộc nhóm được chọn');
+    } else if (memberships.length === 1) {
+      membership = memberships[0];
+    } else {
+      throw new BadRequestException(
+        'Tài khoản thuộc nhiều nhóm; vui lòng cung cấp groupId',
       );
     }
-
-    const membership = memberships[0];
     if (membership.role !== GroupMemberRole.LEADER) {
       throw new ForbiddenException('Bạn không phải trưởng nhóm');
     }

@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsEnum, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsUUID } from 'class-validator';
 import { GroupMemberRole } from '../../../generated/prisma/enums';
 
 export class GroupMemberDto {
@@ -8,6 +9,10 @@ export class GroupMemberDto {
   @IsNotEmpty()
   @MaxLength(30)
   username!: string;
+
+  @IsOptional()
+  @IsUUID()
+  groupId?: string;
 }
 
 export class UpdateGroupMemberRoleDto extends GroupMemberDto {

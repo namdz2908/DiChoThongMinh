@@ -40,7 +40,7 @@ export class ShoppingController {
     @Body() dto: CreateShoppingListDto,
   ) {
     return this.shopping.create(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -51,7 +51,7 @@ export class ShoppingController {
     @Query() query: ShoppingListQueryDto,
   ) {
     return this.shopping.findAll(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query,
     );
   }
@@ -62,7 +62,7 @@ export class ShoppingController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
     return this.shopping.findOne(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }
@@ -74,7 +74,7 @@ export class ShoppingController {
     @Body() dto: UpdateShoppingListDto,
   ) {
     return this.shopping.update(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -86,7 +86,7 @@ export class ShoppingController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
     return this.shopping.remove(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }
@@ -98,7 +98,7 @@ export class ShoppingController {
     @Body() dto: AssignShoppingListDto,
   ) {
     return this.shopping.assign(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -111,7 +111,7 @@ export class ShoppingController {
     @Body() dto: BudgetOptimizationDto,
   ) {
     return this.shopping.budgetPreview(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -124,7 +124,7 @@ export class ShoppingController {
     @Body() dto: TransitionShoppingListDto,
   ) {
     return this.shopping.transition(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -137,7 +137,7 @@ export class ShoppingController {
     @Body() dto: CreateShoppingItemDto,
   ) {
     return this.shopping.addItem(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -151,7 +151,7 @@ export class ShoppingController {
     @Body() dto: UpdateShoppingItemDto,
   ) {
     return this.shopping.updateItem(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       itemId,
       dto,
@@ -165,7 +165,7 @@ export class ShoppingController {
     @Param('itemId', new ParseUUIDPipe({ version: '4' })) itemId: string,
   ) {
     return this.shopping.removeItem(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       itemId,
     );

@@ -66,15 +66,18 @@ describe('GroupsService', () => {
     );
   });
 
-  it('does not create another group when the creator is already a member', async () => {
-    transaction.groupMember.findFirst.mockResolvedValue({
-      groupId: 'existing-group',
+  it('allows a creator to belong to and create multiple groups', async () => {
+    transaction.familyGroup.create.mockResolvedValue({
+      id: 'new-group',
+      name: 'Nhóm mới',
     });
-
     await expect(
       service.createGroup('member-id', { name: 'Nhóm mới' }),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(transaction.familyGroup.create).not.toHaveBeenCalled();
+    ).resolves.toEqual({
+      id: 'new-group',
+      name: 'Nhóm mới',
+    });
+    expect(transaction.familyGroup.create).toHaveBeenCalled();
   });
 
   it('requires a leader role before group management', async () => {
@@ -130,8 +133,9 @@ describe('GroupsService', () => {
     transaction.user.findMany.mockResolvedValue([
       { id: 'member-id', isActive: true },
     ]);
-    transaction.groupMember.findFirst.mockResolvedValue({
-      groupId: 'another-group',
+    transaction.groupMember.findUnique.mockResolvedValue({
+      groupId: 'group-id',
+      userId: 'member-id',
     });
 
     await expect(
@@ -228,7 +232,7 @@ describe('GroupsService', () => {
     });
     expect(prisma.groupMember.findMany).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ where: { userId: 'leader-id' }, take: 2 }),
+      expect.objectContaining({ where: { userId: 'leader-id' } }),
     );
     expect(prisma.groupMember.findMany).toHaveBeenNthCalledWith(
       2,

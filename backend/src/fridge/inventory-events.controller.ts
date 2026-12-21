@@ -22,7 +22,7 @@ export class InventoryEventsController {
     @Query() query: InventoryEventQueryDto,
   ) {
     return this.events.findAll(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query,
     );
   }
@@ -33,7 +33,7 @@ export class InventoryEventsController {
     @Query() query: InventoryStatsQueryDto,
   ) {
     return this.events.stats(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query,
     );
   }

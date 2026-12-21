@@ -41,7 +41,7 @@ export class MealPlansController {
     @Body() dto: CreateMealPlanDto,
   ) {
     return this.plans.create(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -52,7 +52,7 @@ export class MealPlansController {
     @Query() query: MealPlanQueryDto,
   ) {
     return this.plans.findAll(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query,
     );
   }
@@ -63,7 +63,7 @@ export class MealPlansController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
     return this.plans.findOne(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }
@@ -75,7 +75,7 @@ export class MealPlansController {
     @Body() dto: UpdateMealPlanDto,
   ) {
     return this.plans.update(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -88,7 +88,7 @@ export class MealPlansController {
     @Body() dto: MealPlanTransitionDto,
   ) {
     return this.plans.transition(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -100,7 +100,7 @@ export class MealPlansController {
     @Body() dto: ShoppingSuggestionDto,
   ) {
     return this.suggestions.preview(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -111,7 +111,7 @@ export class MealPlansController {
     @Body() dto: MealSuggestionDto,
   ) {
     return this.mealSuggestions.preview(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }

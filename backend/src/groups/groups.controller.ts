@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Req,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -24,6 +25,11 @@ type AuthenticatedRequest = Request & { user: AuthenticatedUser };
 @UseGuards(JwtAuthGuard)
 export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
+
+  @Get('groups')
+  listGroups(@Req() request: AuthenticatedRequest) {
+    return this.groupsService.listGroups(request.user.id);
+  }
 
   @Post()
   createGroup(
@@ -50,8 +56,15 @@ export class GroupsController {
   }
 
   @Get()
-  getMembers(@Req() request: AuthenticatedRequest) {
-    return this.groupsService.getMembers(request.user.id);
+  getMembers(
+    @Req() request: AuthenticatedRequest,
+    @Query('groupId') groupId?: string,
+  ) {
+    const headerGroupId = request.headers['x-group-id'];
+    const selectedGroupId =
+      groupId ??
+      (typeof headerGroupId === 'string' ? headerGroupId : undefined);
+    return this.groupsService.getMembers(request.user.id, selectedGroupId);
   }
 
   @Patch('role')

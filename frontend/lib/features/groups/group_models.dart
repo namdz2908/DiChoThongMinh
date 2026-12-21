@@ -60,10 +60,32 @@ class FamilyGroup {
     if (members is! List) {
       throw const FormatException('Group members are missing');
     }
+
     return FamilyGroup(
       id: _requiredString(json, json.containsKey('groupId') ? 'groupId' : 'id'),
       name: _requiredString(json, 'name'),
       members: members.map(GroupMember.fromJson).toList(),
+    );
+  }
+}
+
+class FamilyGroupSummary {
+  const FamilyGroupSummary({
+    required this.id,
+    required this.name,
+    required this.role,
+  });
+
+  final String id;
+  final String name;
+  final GroupRole role;
+
+  factory FamilyGroupSummary.fromJson(Object? value) {
+    final json = _jsonMap(value);
+    return FamilyGroupSummary(
+      id: _requiredString(json, 'id'),
+      name: _requiredString(json, 'name'),
+      role: GroupRole.fromJson(json['role']),
     );
   }
 }

@@ -8,6 +8,7 @@ import { PrismaService } from '../database/prisma.service';
 export interface CatalogActor {
   id: string;
   isSystemAdmin: boolean;
+  groupId?: string;
 }
 @Injectable()
 export class CatalogAccessService {
@@ -42,18 +43,22 @@ export class CatalogAccessService {
     return { groupId: null };
   }
   async resolveGroup(actor: CatalogActor, groupId?: string) {
-    if (groupId) {
-      await this.group(actor, groupId);
-      return groupId;
+    const selectedGroupId = groupId ?? actor.groupId;
+    if (selectedGroupId) {
+      await this.group(actor, selectedGroupId);
+      return selectedGroupId;
     }
     const memberships = await this.db.groupMember.findMany({
       where: { userId: actor.id },
       select: { groupId: true },
-      take: 2,
     });
-    if (memberships.length !== 1)
+    if (memberships.length === 0)
       throw new BadRequestException(
-        'Provide groupId; exactly one group is required when omitted',
+        'User does not belong to a group',
+      );
+    if (memberships.length > 1)
+      throw new BadRequestException(
+        'Provide groupId because the user belongs to multiple groups',
       );
     return memberships[0].groupId;
   }

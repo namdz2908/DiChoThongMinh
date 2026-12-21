@@ -196,6 +196,42 @@ async function seed() {
         update: { role: GroupMemberRole.MEMBER },
       });
 
+      let roommateGroup = await tx.familyGroup.findFirst({
+        where: { name: 'Nhóm phòng trọ kiểm thử' },
+        select: { id: true },
+      });
+      if (!roommateGroup) {
+        roommateGroup = await tx.familyGroup.create({
+          data: {
+            name: 'Nhóm phòng trọ kiểm thử',
+            createdByUserId: member.id,
+          },
+          select: { id: true },
+        });
+      }
+      await tx.groupMember.upsert({
+        where: {
+          groupId_userId: { groupId: roommateGroup.id, userId: member.id },
+        },
+        create: {
+          groupId: roommateGroup.id,
+          userId: member.id,
+          role: GroupMemberRole.LEADER,
+        },
+        update: { role: GroupMemberRole.LEADER },
+      });
+      await tx.groupMember.upsert({
+        where: {
+          groupId_userId: { groupId: roommateGroup.id, userId: member2.id },
+        },
+        create: {
+          groupId: roommateGroup.id,
+          userId: member2.id,
+          role: GroupMemberRole.MEMBER,
+        },
+        update: { role: GroupMemberRole.MEMBER },
+      });
+
       const carrot = await tx.food.findFirst({
         where: { name: { equals: 'Cà rốt', mode: 'insensitive' } },
       });

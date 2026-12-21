@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -22,7 +23,7 @@ describe('GroupDomainService', () => {
     });
   });
 
-  it('rejects ambiguous multiple group memberships', async () => {
+  it('requires groupId when a user belongs to multiple groups', async () => {
     const prisma = {
       groupMember: {
         findMany: jest
@@ -32,8 +33,23 @@ describe('GroupDomainService', () => {
     };
     const service = new GroupDomainService(prisma as never);
     await expect(service.contextForUser('user-a')).rejects.toBeInstanceOf(
-      ConflictException,
+      BadRequestException,
     );
+  });
+
+  it('uses the selected group when it is in the user memberships', async () => {
+    const prisma = {
+      groupMember: {
+        findUnique: jest.fn().mockResolvedValue({ groupId: 'group-b' }),
+      },
+    };
+    const service = new GroupDomainService(prisma as never);
+    await expect(
+      service.contextForUser('user-a', 'group-b'),
+    ).resolves.toEqual({
+      userId: 'user-a',
+      groupId: 'group-b',
+    });
   });
 
   it('rejects a user who belongs to a different group', async () => {

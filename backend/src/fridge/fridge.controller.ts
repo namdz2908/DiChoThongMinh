@@ -40,7 +40,7 @@ export class FridgeController {
     @Query() query: FridgeItemQueryDto,
   ) {
     return this.fridge.findAll(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query,
     );
   }
@@ -48,7 +48,7 @@ export class FridgeController {
   @Get('summary')
   async summary(@Req() request: AuthenticatedRequest) {
     return this.fridge.summary(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
     );
   }
 
@@ -58,7 +58,7 @@ export class FridgeController {
     @Query() query: ExpiringQueryDto,
   ) {
     return this.fridge.findExpiring(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query.days,
     );
   }
@@ -69,7 +69,7 @@ export class FridgeController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.fridge.findOne(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }
@@ -80,7 +80,7 @@ export class FridgeController {
     @Body() dto: CreateFridgeItemDto,
   ) {
     return this.fridge.create(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -91,7 +91,7 @@ export class FridgeController {
     @Body() dto: BulkCreateFridgeItemsDto,
   ) {
     return this.fridge.createMany(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -102,7 +102,7 @@ export class FridgeController {
     @Body() dto: ConsumeByFoodDto,
   ) {
     return this.fridge.consumeByFood(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -114,7 +114,7 @@ export class FridgeController {
     @Body() dto: UpdateFridgeItemDto,
   ) {
     return this.fridge.update(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -127,7 +127,7 @@ export class FridgeController {
     @Body() dto: ConsumeFridgeItemDto,
   ) {
     return this.fridge.consume(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -140,7 +140,7 @@ export class FridgeController {
     @Body() dto: DiscardFridgeItemDto,
   ) {
     return this.fridge.discard(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -152,7 +152,7 @@ export class FridgeController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.fridge.remove(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }

@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getMessaging, type Messaging } from 'firebase-admin/messaging';
+import { readFileSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
 
 export interface FcmPushPayload {
   title: string;
@@ -35,23 +37,15 @@ export class FirebaseService implements OnModuleInit {
   constructor(private readonly configService: ConfigService) {}
 
   onModuleInit(): void {
-    const projectId = this.configService
-      .get<string>('FIREBASE_PROJECT_ID')
-      ?.trim();
-    const clientEmail = this.configService
-      .get<string>('FIREBASE_CLIENT_EMAIL')
-      ?.trim();
-    const rawPrivateKey = this.configService.get<string>(
-      'FIREBASE_PRIVATE_KEY',
-    );
-
-    if (!projectId || !clientEmail || !rawPrivateKey?.trim()) {
+    const credentials = this.loadCredentials();
+    if (!credentials) {
       this.logger.warn(
-        'Thiếu cấu hình FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY; FirebaseService đang chạy ở chế độ dry-run (chỉ ghi log, không gửi push thật).',
+        'Thiếu Firebase service account hoặc FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY; FirebaseService đang chạy ở chế độ dry-run.',
       );
       return;
     }
 
+    const { projectId, clientEmail, rawPrivateKey } = credentials;
     const privateKey = rawPrivateKey.replace(/\\n/g, '\n');
     const existing = getApps().find(
       (item) => item.name === 'smart-grocery-fcm',
@@ -68,6 +62,66 @@ export class FirebaseService implements OnModuleInit {
     this.logger.log(
       `Đã khởi tạo Firebase Admin Messaging cho project ${projectId}`,
     );
+  }
+
+  private loadCredentials(): {
+    projectId: string;
+    clientEmail: string;
+    rawPrivateKey: string;
+  } | null {
+    const serviceAccountPath =
+      this.configService.get<string>('FIREBASE_SERVICE_ACCOUNT_PATH')?.trim() ??
+      this.configService.get<string>('GOOGLE_APPLICATION_CREDENTIALS')?.trim();
+
+    if (serviceAccountPath) {
+      const candidates = isAbsolute(serviceAccountPath)
+        ? [serviceAccountPath]
+        : [
+            resolve(process.cwd(), serviceAccountPath),
+            resolve(process.cwd(), '..', serviceAccountPath),
+            resolve(process.cwd(), 'backend', serviceAccountPath),
+          ];
+      for (const candidate of candidates) {
+        try {
+          const data = JSON.parse(readFileSync(candidate, 'utf8')) as {
+            project_id?: unknown;
+            client_email?: unknown;
+            private_key?: unknown;
+          };
+          if (
+            typeof data.project_id === 'string' &&
+            typeof data.client_email === 'string' &&
+            typeof data.private_key === 'string'
+          ) {
+            return {
+              projectId: data.project_id,
+              clientEmail: data.client_email,
+              rawPrivateKey: data.private_key,
+            };
+          }
+          this.logger.warn(
+            'Firebase service account thiếu project_id, client_email hoặc private_key.',
+          );
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+            this.logger.warn('Không thể đọc Firebase service account.');
+          }
+        }
+      }
+    }
+
+    const projectId = this.configService
+      .get<string>('FIREBASE_PROJECT_ID')
+      ?.trim();
+    const clientEmail = this.configService
+      .get<string>('FIREBASE_CLIENT_EMAIL')
+      ?.trim();
+    const rawPrivateKey = this.configService
+      .get<string>('FIREBASE_PRIVATE_KEY')
+      ?.trim();
+
+    if (!projectId || !clientEmail || !rawPrivateKey) return null;
+    return { projectId, clientEmail, rawPrivateKey };
   }
 
   isConfigured(): boolean {

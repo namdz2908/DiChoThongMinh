@@ -13,18 +13,47 @@ import type { RequestContext } from '../dto/pagination.dto';
 export class GroupDomainService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async contextForUser(userId: string): Promise<RequestContext> {
+  async contextForRequest(request: {
+    user: { id: string };
+    headers?: Record<string, string | string[] | undefined>;
+  }): Promise<RequestContext> {
+    const header = request.headers?.['x-group-id'];
+    const selectedGroupId = Array.isArray(header) ? header[0] : header;
+    return this.contextForUser(request.user.id, selectedGroupId);
+  }
+
+  async contextForUser(
+    userId: string,
+    selectedGroupId?: string,
+  ): Promise<RequestContext> {
+    if (selectedGroupId) {
+      const membership = await this.prisma.groupMember.findUnique({
+        where: {
+          groupId_userId: {
+            groupId: selectedGroupId,
+            userId,
+          },
+        },
+        select: { groupId: true },
+      });
+      if (!membership) {
+        throw new ForbiddenException(
+          'User is not a member of the selected group',
+        );
+      }
+      return { userId, groupId: membership.groupId };
+    }
+
     const memberships = await this.prisma.groupMember.findMany({
       where: { userId },
-      take: 2,
       select: { groupId: true },
     });
     if (memberships.length === 0) {
       throw new NotFoundException('User does not belong to a group');
     }
     if (memberships.length > 1) {
-      throw new ConflictException(
-        'User belongs to multiple groups; membership must be repaired',
+      throw new BadRequestException(
+        'Provide groupId because the user belongs to multiple groups',
       );
     }
     return { userId, groupId: memberships[0].groupId };

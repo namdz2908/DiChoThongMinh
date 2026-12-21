@@ -13,6 +13,7 @@ class MembershipState {
     this.groupName,
     this.currentUserRole,
     this.members = const [],
+    this.groups = const [],
     this.isSubmitting = false,
     this.message,
     this.failure,
@@ -23,6 +24,7 @@ class MembershipState {
   final String? groupName;
   final GroupRole? currentUserRole;
   final List<GroupMember> members;
+  final List<FamilyGroupSummary> groups;
   final bool isSubmitting;
   final String? message;
   final ApiException? failure;
@@ -35,6 +37,7 @@ class MembershipState {
     String? groupName,
     GroupRole? currentUserRole,
     List<GroupMember>? members,
+    List<FamilyGroupSummary>? groups,
     bool? isSubmitting,
     String? message,
     ApiException? failure,
@@ -45,6 +48,7 @@ class MembershipState {
     groupName: groupName ?? this.groupName,
     currentUserRole: currentUserRole ?? this.currentUserRole,
     members: members ?? this.members,
+    groups: groups ?? this.groups,
     isSubmitting: isSubmitting ?? this.isSubmitting,
     message: clearFeedback ? null : message ?? this.message,
     failure: clearFeedback ? null : failure ?? this.failure,
@@ -58,12 +62,24 @@ class GroupCubit extends Cubit<MembershipState> {
   final GroupRepository _repository;
   final String currentUserId;
 
-  Future<void> load() async {
+  Future<void> load({String? groupId}) async {
     emit(state.copyWith(status: MembershipStatus.loading, clearFeedback: true));
     try {
-      final group = await _repository.getCurrentGroup();
+      final groups = await _repository.getGroups();
+      final selectedGroupId =
+          groupId ?? state.groupId ?? (groups.isEmpty ? null : groups.first.id);
+      if (selectedGroupId == null) {
+        emit(
+          MembershipState(status: MembershipStatus.notMember, groups: groups),
+        );
+        return;
+      }
+      _repository.api.activeGroupId = selectedGroupId;
+      final group = await _repository.getGroup(selectedGroupId);
       if (group == null) {
-        emit(const MembershipState(status: MembershipStatus.notMember));
+        emit(
+          MembershipState(status: MembershipStatus.notMember, groups: groups),
+        );
         return;
       }
       final current = group.members.where(
@@ -79,6 +95,7 @@ class GroupCubit extends Cubit<MembershipState> {
           groupName: group.name,
           currentUserRole: current.single.role,
           members: group.members,
+          groups: groups,
         ),
       );
     } on ApiException catch (error) {
@@ -100,19 +117,25 @@ class GroupCubit extends Cubit<MembershipState> {
       _mutate(() => _repository.create(name), 'Tạo nhóm thành công.');
 
   Future<bool> addMember(String username) => _mutate(
-    () => _repository.addMember(username),
+    () => _repository.addMember(username, groupId: state.groupId),
     'Thêm thành viên thành công.',
   );
 
   Future<bool> removeMember(String username) => _mutate(
-    () => _repository.removeMember(username),
+    () => _repository.removeMember(username, groupId: state.groupId),
     'Xóa thành viên thành công.',
   );
 
   Future<bool> makeLeader(String username) => _mutate(
-    () => _repository.updateRole(username, GroupRole.leader),
+    () => _repository.updateRole(
+      username,
+      GroupRole.leader,
+      groupId: state.groupId,
+    ),
     'Chuyển quyền trưởng nhóm thành công.',
   );
+
+  Future<void> switchGroup(String groupId) => load(groupId: groupId);
 
   Future<bool> _mutate(
     Future<void> Function() action,

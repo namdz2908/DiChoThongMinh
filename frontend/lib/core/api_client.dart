@@ -145,6 +145,9 @@ class ApiClient {
             if (token != null) {
               options.headers['Authorization'] = 'Bearer $token';
             }
+            if (activeGroupId != null && activeGroupId!.isNotEmpty) {
+              options.headers['x-group-id'] = activeGroupId;
+            }
           }
           handler.next(options);
         },
@@ -188,6 +191,7 @@ class ApiClient {
   final Dio dio;
   final Dio _refreshDio;
   void Function()? onSessionExpired;
+  String? activeGroupId;
   Future<String?>? _refreshInProgress;
 
   Future<String?> _refreshAccessToken() async {

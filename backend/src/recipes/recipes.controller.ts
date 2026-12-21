@@ -35,7 +35,7 @@ export class RecipesController {
     @Body() dto: CreateRecipeDto,
   ) {
     return this.recipes.create(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       dto,
     );
   }
@@ -46,7 +46,7 @@ export class RecipesController {
     @Query() query: RecipeQueryDto,
   ) {
     return this.recipes.findAll(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       query,
     );
   }
@@ -57,7 +57,7 @@ export class RecipesController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
     return this.recipes.findOne(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }
@@ -69,7 +69,7 @@ export class RecipesController {
     @Body() dto: UpdateRecipeDto,
   ) {
     return this.recipes.update(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
       dto,
     );
@@ -81,7 +81,7 @@ export class RecipesController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
     return this.recipes.remove(
-      await this.domain.contextForUser(request.user.id),
+      await this.domain.contextForRequest(request),
       id,
     );
   }

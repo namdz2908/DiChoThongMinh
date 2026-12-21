@@ -49,7 +49,16 @@ export class CatalogAuthGuard implements CanActivate {
     });
     if (!user?.isActive || !user.emailVerifiedAt)
       throw new UnauthorizedException('Active verified account required');
-    req.catalogActor = { id: user.id, isSystemAdmin: user.isSystemAdmin };
+    const selectedGroupId = req.headers['x-group-id'];
+    req.catalogActor = {
+      id: user.id,
+      isSystemAdmin: user.isSystemAdmin,
+      groupId:
+        typeof selectedGroupId === 'string' &&
+        isUUID(selectedGroupId)
+          ? selectedGroupId
+          : undefined,
+    };
     return true;
   }
 }
