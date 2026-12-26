@@ -66,6 +66,11 @@ class GroupRepository {
     return _request('DELETE', '', data);
   }
 
+  Future<void> leaveGroup(String groupId) =>
+      _request('DELETE', 'leave/$groupId', {});
+
+  Future<void> deleteGroup(String groupId) => _request('DELETE', groupId, {});
+
   Future<void> updateRole(String username, GroupRole role, {String? groupId}) {
     final data = <String, Object?>{
       'username': username.trim(),

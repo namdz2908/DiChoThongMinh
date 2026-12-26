@@ -12,13 +12,26 @@ class ShoppingListFormPage extends StatelessWidget {
   final ShoppingMembership membership;
   final ShoppingList? list;
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => ShoppingActionsCubit(
-      context.read<ShoppingRepository>(),
-      isLeader: membership.isLeader,
-    ),
-    child: _ListForm(membership: membership, list: list),
-  );
+  Widget build(BuildContext context) {
+    if (list == null && !membership.isLeader) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tạo danh sách mua sắm')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Chỉ trưởng nhóm được tạo danh sách mua sắm.'),
+          ),
+        ),
+      );
+    }
+    return BlocProvider(
+      create: (_) => ShoppingActionsCubit(
+        context.read<ShoppingRepository>(),
+        isLeader: membership.isLeader,
+      ),
+      child: _ListForm(membership: membership, list: list),
+    );
+  }
 }
 
 class _ListForm extends StatefulWidget {

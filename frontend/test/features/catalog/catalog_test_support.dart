@@ -18,6 +18,7 @@ Map<String, dynamic> foodJson() => {
   'isActive': true,
   'category': categoryJson(),
   'defaultUnit': unitJson(),
+  'images': [],
   'description': null,
   'groupId': null,
 };
@@ -38,6 +39,7 @@ Map<String, dynamic> pageJson(
 
 class TestCatalogRepository implements CatalogRepository {
   final foodQueries = <CatalogQuery>[];
+  final foodImageUrls = <String, String>{};
   Object? failure;
 
   @override
@@ -51,6 +53,10 @@ class TestCatalogRepository implements CatalogRepository {
       total: query.search.isEmpty ? 1 : 0,
     );
   }
+
+  @override
+  Future<String?> getPrimaryFoodImageUrl(String foodId) async =>
+      foodImageUrls[foodId];
 
   @override
   Future<PageResult<CatalogCategory>> getCategories(CatalogQuery query) async =>

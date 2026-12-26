@@ -35,7 +35,7 @@ class _MealItemDialogState extends State<_MealItemDialog> {
   late final _servings = TextEditingController(text: widget.initial?.servings);
   late final _note = TextEditingController(text: widget.initial?.note);
   late RecipeFood? _food = widget.initial?.food;
-  late CatalogUnit? _unit = widget.initial?.unit;
+  late UnitMeasure? _unit = widget.initial?.unit;
   late Recipe? _recipe = widget.initial?.recipe;
   String? _error;
   @override
@@ -62,11 +62,6 @@ class _MealItemDialogState extends State<_MealItemDialog> {
       _unit = food.defaultUnit;
       _error = null;
     });
-  }
-
-  Future<void> _pickUnit() async {
-    final unit = await showCatalogUnitPicker(context);
-    if (mounted && unit != null) setState(() => _unit = unit);
   }
 
   Future<void> _pickRecipe() async {
@@ -170,13 +165,9 @@ class _MealItemDialogState extends State<_MealItemDialog> {
                 onPressed: _pickFood,
                 child: Text(_food?.name ?? 'Chọn thực phẩm'),
               ),
-              OutlinedButton(
-                onPressed: _pickUnit,
-                child: Text(
-                  _unit == null
-                      ? 'Chọn đơn vị'
-                      : 'Đơn vị: ${_unit!.name} (${_unit!.abbreviation})',
-                ),
+              UnitInputField(
+                value: _unit,
+                onChanged: (unit) => setState(() => _unit = unit),
               ),
               TextFormField(
                 controller: _quantity,

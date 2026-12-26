@@ -30,6 +30,24 @@ flutter build web --release --dart-define=API_BASE_URL=https://api.example.com/i
 Do not put credentials, tokens, or private environment values in
 `--dart-define`; the API base URL is public client configuration.
 
+## Build Android APKs that can reach the backend
+
+Android builds include the Internet permission. The default API URL
+(`http://localhost:3000/it4788/`) is only suitable when the client and backend
+share the same host; on a phone, `localhost` refers to the phone itself. For an
+installed APK, build with the backend's reachable HTTPS URL:
+
+```powershell
+flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com/it4788/
+```
+
+For the Android emulator, the host computer is reachable at `10.0.2.2`, so a
+local development build can use
+`http://10.0.2.2:3000/it4788/`. For a physical phone, use a backend URL
+reachable from the phone (and HTTPS for release builds). The backend must be
+running and listen on an address accessible from the device; its health check
+is `GET /it4788/health`. Rebuild the APK after changing `API_BASE_URL`.
+
 ## Sample catalog data
 
 The backend seed adds missing sample units, categories, and foods; it does not

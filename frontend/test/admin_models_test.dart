@@ -51,7 +51,7 @@ void main() {
 
       expect(food.categoryName, 'Grains');
       expect(food.categoryId, 'category-id');
-      expect(food.unitName, 'Kilogram');
+      expect(food.unitName, 'Kilogram (kg)');
       expect(food.unitId, 'unit-id');
     });
   });

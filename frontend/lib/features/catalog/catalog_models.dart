@@ -43,6 +43,61 @@ class CatalogUnit {
 }
 
 @immutable
+class UnitMeasure {
+  const UnitMeasure({
+    required this.id,
+    required this.name,
+    required this.abbreviation,
+    this.customUnit,
+  });
+
+  final String? id;
+  final String name;
+  final String abbreviation;
+  final String? customUnit;
+
+  bool get isCustom => id == null;
+  String get displayName => isCustom ? name : '$name ($abbreviation)';
+
+  factory UnitMeasure.fromCatalog(CatalogUnit unit) => UnitMeasure(
+    id: unit.id,
+    name: unit.name,
+    abbreviation: unit.abbreviation,
+  );
+
+  factory UnitMeasure.custom(String value) {
+    final name = value.trim();
+    if (name.isEmpty || name.length > 40) {
+      throw const FormatException('Invalid custom unit');
+    }
+    return UnitMeasure(
+      id: null,
+      name: name,
+      abbreviation: name,
+      customUnit: name,
+    );
+  }
+
+  factory UnitMeasure.fromJson(Object? unit, Object? customUnit) {
+    if (unit != null) {
+      if (customUnit != null) {
+        throw const FormatException('Conflicting unit values');
+      }
+      return UnitMeasure.fromCatalog(
+        CatalogUnit.fromJson(catalogJsonObject(unit)),
+      );
+    }
+    if (customUnit is String) return UnitMeasure.custom(customUnit);
+    throw const FormatException('Missing unit value');
+  }
+
+  Map<String, Object?> toRequestFields() => {
+    'unitId': id,
+    'customUnit': customUnit,
+  };
+}
+
+@immutable
 class CatalogFood {
   const CatalogFood({
     required this.id,
@@ -50,6 +105,7 @@ class CatalogFood {
     required this.isActive,
     required this.category,
     required this.defaultUnit,
+    required this.hasImages,
     this.description,
     this.groupId,
   });
@@ -58,22 +114,29 @@ class CatalogFood {
   final String name;
   final bool isActive;
   final CatalogCategory category;
-  final CatalogUnit defaultUnit;
+  final UnitMeasure defaultUnit;
+  final bool hasImages;
   final String? description;
   final String? groupId;
 
   String get categoryId => category.id;
-  String get defaultUnitId => defaultUnit.id;
+  String? get defaultUnitId => defaultUnit.id;
 
   factory CatalogFood.fromJson(Map<String, dynamic> json) {
     final isActive = json['isActive'];
     if (isActive is! bool) throw const FormatException('Invalid food isActive');
+    final images = json['images'];
+    if (images is! List) throw const FormatException('Invalid food images');
     return CatalogFood(
       id: _string(json, 'id'),
       name: _string(json, 'name'),
       isActive: isActive,
       category: CatalogCategory.fromJson(catalogJsonObject(json['category'])),
-      defaultUnit: CatalogUnit.fromJson(catalogJsonObject(json['defaultUnit'])),
+      defaultUnit: UnitMeasure.fromJson(
+        json['defaultUnit'],
+        json['defaultCustomUnit'],
+      ),
+      hasImages: images.isNotEmpty,
       description: _optionalString(json, 'description'),
       groupId: _optionalString(json, 'groupId'),
     );

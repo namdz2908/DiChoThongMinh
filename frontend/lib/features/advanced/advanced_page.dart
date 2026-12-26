@@ -6,39 +6,63 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'advanced_cubit.dart';
 
 class AdvancedPage extends StatelessWidget {
-  const AdvancedPage({super.key});
+  const AdvancedPage({
+    super.key,
+    this.initialTabIndex = 0,
+    this.shoppingListId,
+    this.budgetAmount,
+  });
+
+  final int initialTabIndex;
+  final String? shoppingListId;
+  final String? budgetAmount;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 3,
+    initialIndex: initialTabIndex,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Tính năng nâng cao'),
+        title: const Text('Tính năng thông minh'),
         bottom: const TabBar(
           tabs: [
             Tab(text: 'Ngân sách'),
-            Tab(text: 'Gợi ý bữa ăn'),
-            Tab(text: 'Quét barcode'),
+            Tab(text: 'Ăn kiêng'),
+            Tab(text: 'Quét mã'),
           ],
         ),
       ),
-      body: const TabBarView(
-        children: [_BudgetTab(), _MealSuggestionTab(), _BarcodeTab()],
+      body: TabBarView(
+        children: [
+          _BudgetTab(
+            shoppingListId: shoppingListId,
+            budgetAmount: budgetAmount,
+          ),
+          const _MealSuggestionTab(),
+          const _BarcodeTab(),
+        ],
       ),
     ),
   );
 }
 
 class _BudgetTab extends StatefulWidget {
-  const _BudgetTab();
+  const _BudgetTab({this.shoppingListId, this.budgetAmount});
+
+  final String? shoppingListId;
+  final String? budgetAmount;
 
   @override
   State<_BudgetTab> createState() => _BudgetTabState();
 }
 
 class _BudgetTabState extends State<_BudgetTab> {
-  final _listController = TextEditingController();
-  final _budgetController = TextEditingController();
+  late final _listController = TextEditingController(
+    text: widget.shoppingListId ?? '',
+  );
+  late final _budgetController = TextEditingController(
+    text: widget.budgetAmount ?? '',
+  );
 
   @override
   void dispose() {
@@ -52,28 +76,51 @@ class _BudgetTabState extends State<_BudgetTab> {
     BuildContext context,
   ) => BlocBuilder<AdvancedCubit, AdvancedState>(
     builder: (context, state) => ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
+        const _FeatureIntro(
+          icon: Icons.savings_outlined,
+          title: 'Chi tiêu hợp lý hơn',
+          description: 'Xem trước những mặt hàng trong danh sách có thể mua trong ngân sách. Kết quả không tự thay đổi danh sách.',
+        ),
+        const SizedBox(height: 12),
         TextField(
           controller: _listController,
-          decoration: const InputDecoration(labelText: 'Shopping list ID'),
+          decoration: const InputDecoration(
+            labelText: 'Mã danh sách mua sắm',
+            helperText: 'Mở từ một danh sách để tự điền mã.',
+          ),
+          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _budgetController,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Ngân sách (VND)'),
+          decoration: const InputDecoration(
+            labelText: 'Ngân sách bạn có (VND)',
+            prefixIcon: Icon(Icons.payments_outlined),
+          ),
+          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
         FilledButton(
           onPressed: state.isLoading
               ? null
+              : _listController.text.trim().isEmpty ||
+                    _budgetController.text.trim().isEmpty
+              ? null
               : () => context.read<AdvancedCubit>().previewBudget(
                   shoppingListId: _listController.text.trim(),
                   budgetAmount: _budgetController.text.trim(),
                 ),
-          child: const Text('Xem trước tối ưu ngân sách'),
+          child: const Text('Tính phương án phù hợp'),
         ),
+        if (_listController.text.trim().isEmpty ||
+            _budgetController.text.trim().isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Nhập mã danh sách và ngân sách để xem phương án.'),
+          ),
         if (state.error != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -83,19 +130,45 @@ class _BudgetTabState extends State<_BudgetTab> {
         ],
         if (state.budgetPreview != null) ...[
           const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Chi phí ước tính',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${state.budgetPreview!.estimatedCost} ${state.budgetPreview!.currency}',
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  Text('Ngân sách còn lại: ${state.budgetPreview!.remaining}'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Text(
-            'Ước tính: ${state.budgetPreview!.estimatedCost} ${state.budgetPreview!.currency}',
+            'Có thể mua (${state.budgetPreview!.included.length})',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          Text('Còn lại: ${state.budgetPreview!.remaining}'),
           ...state.budgetPreview!.included.map(
             (item) => ListTile(
-              leading: const Icon(Icons.check_circle_outline),
+              leading: const Icon(Icons.check_circle, color: Color(0xFF16845B)),
               title: Text(item.foodName),
               subtitle: Text('${item.quantity} ${item.unitName}'),
               trailing: Text(item.estimatedCost),
             ),
           ),
+          if (state.budgetPreview!.excluded.isNotEmpty)
+            Text(
+              'Chưa thể đưa vào giỏ (${state.budgetPreview!.excluded.length})',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ...state.budgetPreview!.excluded.map(
             (item) => ListTile(
               leading: const Icon(Icons.remove_circle_outline),
@@ -143,65 +216,80 @@ class _MealSuggestionTabState extends State<_MealSuggestionTab> {
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => BlocBuilder<AdvancedCubit, AdvancedState>(
-    builder: (context, state) => ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        TextField(
-          controller: _servingsController,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Số khẩu phần'),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _tagController,
-          decoration: const InputDecoration(
-            labelText: 'Dietary tag ID, ngăn cách bằng dấu phẩy',
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _allergenController,
-          decoration: const InputDecoration(
-            labelText: 'Allergen ID cần tránh, ngăn cách bằng dấu phẩy',
-          ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: state.isLoading
-              ? null
-              : () => context.read<AdvancedCubit>().previewMeals(
-                  servings: _servingsController.text,
-                  dietaryTagIds: _ids(_tagController),
-                  allergenIds: _ids(_allergenController),
-                ),
-          child: const Text('Gợi ý món phù hợp'),
-        ),
-        if (state.error != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            state.error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
-        if (state.mealPreview != null) ...[
-          const SizedBox(height: 16),
-          Text('Công thức phù hợp: ${state.mealPreview!.matchedRecipeCount}'),
-          ...state.mealPreview!.suggestions.map(
-            (item) => ListTile(
-              leading: Icon(
-                item.canCookNow ? Icons.restaurant : Icons.inventory_2_outlined,
-              ),
-              title: Text(item.recipeName),
-              subtitle: Text('Bao phủ ${item.coveragePercent}%'),
+  Widget build(BuildContext context) =>
+      BlocBuilder<AdvancedCubit, AdvancedState>(
+        builder: (context, state) => ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          children: [
+            const _FeatureIntro(
+              icon: Icons.eco_outlined,
+              title: 'Chọn món hợp với bạn',
+              description: 'Lọc công thức theo chế độ ăn và thành phần cần tránh. Để trống bộ lọc để dùng tùy chọn đã lưu nếu tài khoản có thiết lập.',
             ),
-          ),
-        ],
-      ],
-    ),
-  );
+            const SizedBox(height: 12),
+            TextField(
+              controller: _servingsController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Số khẩu phần',
+                prefixIcon: Icon(Icons.people_outline),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _tagController,
+              decoration: const InputDecoration(
+                labelText: 'Mã chế độ ăn',
+                hintText: 'UUID, nhiều mã cách nhau bằng dấu phẩy',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _allergenController,
+              decoration: const InputDecoration(
+                labelText: 'Mã dị ứng cần tránh',
+                hintText: 'UUID, nhiều mã cách nhau bằng dấu phẩy',
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: state.isLoading
+                  ? null
+                  : () => context.read<AdvancedCubit>().previewMeals(
+                      servings: _servingsController.text,
+                      dietaryTagIds: _ids(_tagController),
+                      allergenIds: _ids(_allergenController),
+                    ),
+              child: const Text('Tìm món phù hợp'),
+            ),
+            if (state.error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            if (state.mealPreview != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Công thức phù hợp: ${state.mealPreview!.matchedRecipeCount}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              ...state.mealPreview!.suggestions.map(
+                (item) => ListTile(
+                  leading: Icon(
+                    item.canCookNow
+                        ? Icons.restaurant
+                        : Icons.inventory_2_outlined,
+                  ),
+                  title: Text(item.recipeName),
+                  subtitle: Text('Bao phủ ${item.coveragePercent}%'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
 }
 
 class _BarcodeTab extends StatefulWidget {
@@ -213,6 +301,7 @@ class _BarcodeTab extends StatefulWidget {
 
 class _BarcodeTabState extends State<_BarcodeTab> {
   final _barcodeController = TextEditingController();
+  bool _hasScanned = false;
 
   @override
   void dispose() {
@@ -221,8 +310,16 @@ class _BarcodeTabState extends State<_BarcodeTab> {
   }
 
   void _lookup(String barcode) {
-    _barcodeController.text = barcode;
-    context.read<AdvancedCubit>().lookupBarcode(barcode);
+    final value = barcode.trim();
+    if (value.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng quét hoặc nhập mã vạch.')),
+      );
+      return;
+    }
+    _hasScanned = true;
+    _barcodeController.text = value;
+    context.read<AdvancedCubit>().lookupBarcode(value);
   }
 
   @override
@@ -230,15 +327,22 @@ class _BarcodeTabState extends State<_BarcodeTab> {
     BuildContext context,
   ) => BlocBuilder<AdvancedCubit, AdvancedState>(
     builder: (context, state) => ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
+        const _FeatureIntro(
+          icon: Icons.qr_code_scanner,
+          title: 'Quét mã trên bao bì',
+          description: 'Camera nhận diện mã vạch để tra cứu thực phẩm đóng gói trong danh mục.',
+        ),
+        const SizedBox(height: 12),
         if (!kIsWeb)
           SizedBox(
-            height: 220,
+            height: 250,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(18),
               child: MobileScanner(
                 onDetect: (capture) {
+                  if (_hasScanned || state.isLoading) return;
                   for (final barcode in capture.barcodes) {
                     final value = barcode.rawValue;
                     if (value != null && value.isNotEmpty) {
@@ -254,15 +358,31 @@ class _BarcodeTabState extends State<_BarcodeTab> {
         TextField(
           controller: _barcodeController,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Barcode'),
+          decoration: const InputDecoration(
+            labelText: 'Mã vạch',
+            prefixIcon: Icon(Icons.qr_code_2),
+          ),
         ),
         const SizedBox(height: 12),
-        FilledButton(
+        FilledButton.icon(
           onPressed: state.isLoading
               ? null
               : () => _lookup(_barcodeController.text.trim()),
-          child: const Text('Tra cứu sản phẩm'),
+          icon: const Icon(Icons.search),
+          label: const Text('Tra cứu thực phẩm'),
         ),
+        if (_hasScanned)
+          TextButton.icon(
+            onPressed: () {
+              setState(() {
+                _hasScanned = false;
+                _barcodeController.clear();
+              });
+              context.read<AdvancedCubit>().clearBarcodeProduct();
+            },
+            icon: const Icon(Icons.refresh),
+            label: const Text('Quét mã khác'),
+          ),
         if (state.error != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -283,6 +403,45 @@ class _BarcodeTabState extends State<_BarcodeTab> {
           ),
         ],
       ],
+    ),
+  );
+}
+
+class _FeatureIntro extends StatelessWidget {
+  const _FeatureIntro({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(description),
+              ],
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

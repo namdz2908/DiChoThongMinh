@@ -13,9 +13,9 @@ Không tạo Dio/TokenStorage riêng; fixture chỉ nằm trong test.
   Chỉ Leader được chọn người mua khi tạo.
 - `ShoppingDetailPage`: danh sách mặt hàng, ngân sách và người mua; thêm/sửa/
   xóa mặt hàng, phân công/gỡ người mua, hoàn tất/lưu trữ/xóa danh sách.
-- `ShoppingItemFormPage`: dùng Catalog food/unit picker; chọn đơn vị mặc định
-  theo thực phẩm, quantity/price dự kiến, trạng thái, quantity/price thực tế,
-  ghi chú. Các trường form vẫn được validate khi cuộn khỏi màn hình.
+- `ShoppingItemFormPage`: dùng Catalog food picker và trường đơn vị chọn từ
+  danh mục hoặc nhập riêng cho mặt hàng; chọn mặc định theo thực phẩm,
+  quantity/price dự kiến, trạng thái, quantity/price thực tế, ghi chú.
 - Mọi luồng có loading/empty/failure/retry/success phù hợp, giữ form khi lỗi,
   khóa gửi lặp và loại kết quả request cũ/completion sau dispose.
 
@@ -91,12 +91,14 @@ gửi trạng thái và field người dùng thay đổi, Backend xóa quantity/
   `meta.limit` của Catalog/Admin cho Shopping.
 - Detail/mutation trả object trực tiếp. Item dùng `food` dạng include phẳng,
   không có `category/defaultUnit` nested như CatalogFood; dùng ShoppingFood
-  typed và tái sử dụng CatalogUnit.
+  typed và UnitMeasure.
 - Ngày giữ `YYYY-MM-DD`, kể cả khi Prisma serialize UTC midnight. Timestamp
   parse thành DateTime; không chuyển ngày nghiệp vụ qua timezone.
 - Quantity là String decimal tối đa 9 chữ số nguyên/3 số thập phân; tiền tối
   đa 10 chữ số nguyên/2 số thập phân, khớp DB Decimal(12,3)/(12,2). So sánh
   chính xác bằng BigInt. Không dùng double hay tự chuyển đổi tiền/đơn vị.
+- Đơn vị catalog gửi `unitId`; đơn vị nhập tay gửi `customUnit`, được lưu riêng
+  trên mặt hàng và không bổ sung vào danh mục toàn cục.
 - Ngân sách và đơn giá hiển thị đúng dữ liệu, không tính tối ưu ngân sách hoặc
   tổng giả khi các item còn thiếu giá. Budget/price có thể bằng 0 hoặc null.
 - Metadata PATCH không gửi `items` vì Backend sẽ thay toàn bộ mặt hàng nếu có

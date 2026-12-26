@@ -13,9 +13,10 @@ Module độc lập, không thay `main.dart`, app shell, `core/` hay dependencie
   dạng văn bản. Xác nhận xóa; thông báo khi công thức đang được meal plan sử dụng.
 - `RecipeFormPage`: tạo/sửa tên, mô tả, khẩu phần, hướng dẫn và nguyên liệu;
   thêm/sửa/bỏ/sắp xếp nguyên liệu. Backend cho phép danh sách nguyên liệu rỗng.
-- Dùng lại `showCatalogFoodPicker`, `showCatalogUnitPicker`, `CatalogUnit` và
+- Dùng lại `showCatalogFoodPicker`, `UnitInputField`, `UnitMeasure` và
   `PageResult<T>`. Không tạo API client, auth hay danh mục riêng.
-- Mỗi food chỉ xuất hiện một lần, kể cả khi chọn đơn vị khác. Food picker chỉ
+- Mỗi food chỉ xuất hiện một lần, kể cả khi chọn đơn vị khác. Đơn vị tự nhập
+  được lưu riêng trên nguyên liệu, không tạo đơn vị catalog chung. Food picker chỉ
   chọn thực phẩm active; GROUP truyền groupId để thấy common + thực phẩm nhóm,
   COMMON không truyền groupId để chỉ thấy thực phẩm toàn cục.
 - Số lượng là chuỗi thập phân dương, tối đa 9 số nguyên / 3 số lẻ; khẩu phần

@@ -25,16 +25,21 @@ class ApiException implements Exception {
     this.message, {
     this.type = ApiFailureType.unknown,
     this.statusCode,
+    this.code,
   });
 
   final String message;
   final ApiFailureType type;
   final int? statusCode;
+  final String? code;
 
   factory ApiException.fromDio(DioException error) {
     final statusCode = error.response?.statusCode;
     final data = error.response?.data;
     final type = _failureType(error, statusCode);
+    final code = data is Map && data['code'] is String
+        ? data['code'] as String
+        : null;
     if (error.error is FormatException) {
       return const ApiException(
         'Máy chủ trả về dữ liệu không đúng định dạng.',
@@ -44,7 +49,12 @@ class ApiException implements Exception {
     if (data is Map) {
       final message = data['message'];
       if (message is String && message.isNotEmpty) {
-        return ApiException(message, type: type, statusCode: statusCode);
+        return ApiException(
+          message,
+          type: type,
+          statusCode: statusCode,
+          code: code,
+        );
       }
       if (message is List) {
         final messages = message.whereType<String>().toList();
@@ -53,6 +63,7 @@ class ApiException implements Exception {
             messages.join('\n'),
             type: type,
             statusCode: statusCode,
+            code: code,
           );
         }
       }

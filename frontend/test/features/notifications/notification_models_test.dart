@@ -82,6 +82,7 @@ void main() {
         notificationTypeLabel('SHOPPING_LIST_ASSIGNED'),
         'Phân công mua sắm',
       );
+      expect(notificationTypeLabel('GROUP_DELETED'), 'Nhóm đã bị xóa');
     },
   );
   test('nullable keys are required but empty title/body are preserved as actual payload', () {

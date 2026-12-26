@@ -117,6 +117,12 @@ class _RecipesScreenState extends State<_RecipesScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
+              Text(
+                'Món ngon bắt đầu từ căn bếp của bạn',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Colors.grey.shade700),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: _search,
                 maxLength: 160,
@@ -167,6 +173,11 @@ class _RecipesScreenState extends State<_RecipesScreen> {
               for (final recipe in page?.items ?? <Recipe>[])
                 Card(
                   child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFE7F1E5),
+                      foregroundColor: const Color(0xFF176044),
+                      child: const Icon(Icons.restaurant_menu_outlined),
+                    ),
                     title: Text(recipe.name),
                     subtitle: Text(
                       '${recipeScopeLabel(recipe.scope)} · ${recipe.ingredients.length} nguyên liệu${recipe.servings == null ? '' : ' · ${recipe.servings} khẩu phần'}',

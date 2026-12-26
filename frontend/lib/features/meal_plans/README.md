@@ -14,7 +14,8 @@ dependency manifests.
   từ thực phẩm hoặc công thức. Backend cho phép kế hoạch không có món và cho
   phép cùng food/recipe xuất hiện ở nhiều dòng; không đặt giới hạn giả ở FE.
 - Thực phẩm: dùng `showCatalogFoodPicker` với groupId của state dùng chung và
-  `showCatalogUnitPicker`, chọn food active, quantity dương theo đơn vị đã chọn.
+  `UnitInputField`; chọn food active, quantity dương theo đơn vị catalog hoặc
+  đơn vị tự nhập riêng trên món.
 - Công thức: dùng `showRecipePicker` mới, tái sử dụng `RecipesRepository`,
   `RecipesCubit`, `RecipeQuery`, `Recipe`, tìm/lọc GROUP/COMMON/phân trang có sẵn.
   Bộ chọn chỉ đọc và trả Recipe, không ghi hoặc tạo bản sao công thức. Detail
@@ -27,7 +28,7 @@ dependency manifests.
   Mọi thành viên nhóm đều được thao tác, không yêu cầu Leader hay cùng creator.
   Hoàn tất và hủy đều có xác nhận; COMPLETED/CANCELLED không mở lại được.
 - Hoàn tất gọi đúng status endpoint và có thể trừ tồn kho còn dùng được,
-  khớp foodId/unitId. Không tự sửa số lượng tủ lạnh trong UI. Backend chưa có
+  khớp food và đúng đơn vị catalog/custom. Không tự sửa số lượng tủ lạnh trong UI. Backend chưa có
   DELETE meal plan nên không xây thao tác xóa kế hoạch.
 
 ## Tích hợp cho chủ app shell
@@ -77,10 +78,10 @@ từ server; khi tạo thành công, list mở detail tương ứng trước khi
   timezone. Tuần mặc định lấy trường ngày địa phương, tính lịch bằng UTC để
   không lệch ngày khi có DST. Không gửi groupId/createdByUserId từ client.
 - Mỗi item phải có đúng một `foodId` hoặc `recipeId`. Food cần quantity string
-  dương và unitId, không gửi servings. Recipe chỉ gửi servings tùy chọn, không
-  quantity/unitId. Quantity tối đa 9 chữ số nguyên + 3 số lẻ; servings 6 + 2,
+  dương và đúng một `unitId`/`customUnit`, không gửi servings. Recipe chỉ gửi
+  servings tùy chọn, không quantity/đơn vị. Quantity tối đa 9 chữ số nguyên + 3 số lẻ; servings 6 + 2,
   khớp Decimal trong DB. Dùng lại helper decimal và raw food model của Recipes,
-  CatalogUnit; quan hệ Recipe dùng nguyên model/parser của feature Công thức.
+  UnitMeasure; quan hệ Recipe dùng nguyên model/parser của feature Công thức.
 - PATCH chỉ gửi trường thay đổi. Note bỏ qua giữ nguyên, null xóa. Items bỏ
   qua giữ nguyên, [] xóa hết. Khi thay nội dung/thứ tự món mới gửi lại cả list
   với sortOrder mới; so sánh decimal bằng BigInt nên `1.250` → `1.25` không tạo

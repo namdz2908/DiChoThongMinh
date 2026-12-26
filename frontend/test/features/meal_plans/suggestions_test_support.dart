@@ -3,14 +3,13 @@ import 'package:di_cho_thong_minh/features/shopping/shopping.dart';
 
 Map<String, dynamic> mealPolicyJson() => {
   'mutation': 'preview-only; inventory is not changed',
-  'units':
-      'ingredients match inventory only when foodId and unitId are identical',
+  'units': 'ingredients match inventory only when food and unit selection are identical',
   'expiry': 'expired lots are ignored; lots expiring within three days are used as a ranking signal',
   'dietaryPreferences': 'not applied in this MVP; dietary and allergen filtering is a later integration',
 };
 Map<String, dynamic> shoppingPolicyJson() => {
   'mutation': 'preview-only; user confirmation is required before creating or updating a shopping list',
-  'units': 'inventory is matched only by identical foodId and unitId; no implicit conversion',
+  'units': 'inventory is matched only by identical food and unit selection; no implicit conversion',
   'expiry': 'a stock lot is usable only when it has no expiry date or expires on/after the meal date',
 };
 Map<String, dynamic> suggestedIngredientJson() => {

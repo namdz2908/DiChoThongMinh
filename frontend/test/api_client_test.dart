@@ -8,6 +8,27 @@ import 'package:di_cho_thong_minh/core/api_client.dart';
 import 'package:di_cho_thong_minh/core/token_storage.dart';
 
 void main() {
+  test('preserves structured authentication error codes', () {
+    final request = RequestOptions(path: 'user/login');
+    final exception = ApiException.fromDio(
+      DioException(
+        requestOptions: request,
+        response: Response<dynamic>(
+          requestOptions: request,
+          statusCode: 403,
+          data: {
+            'code': 'EMAIL_NOT_VERIFIED',
+            'message': 'Vui lòng xác minh email trước khi đăng nhập',
+          },
+        ),
+      ),
+    );
+
+    expect(exception.code, 'EMAIL_NOT_VERIFIED');
+    expect(exception.statusCode, 403);
+    expect(exception.message, 'Vui lòng xác minh email trước khi đăng nhập');
+  });
+
   group('ApiClient refresh handling', () {
     test('refreshes once for concurrent 401 responses', () async {
       final storage = _MemoryTokenStorage(

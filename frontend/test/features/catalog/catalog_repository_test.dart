@@ -120,6 +120,35 @@ void main() {
     },
   );
 
+  test('food image lookup selects the primary signed URL', () async {
+    adapter.body = [
+      {'id': 'other', 'isPrimary': false, 'url': 'https://example.test/other'},
+      {'id': 'primary', 'isPrimary': true, 'url': 'https://example.test/main'},
+    ];
+    final url = await repository.getPrimaryFoodImageUrl('food-1');
+    expect(url, 'https://example.test/main');
+    expect(adapter.requests.single.uri.path, '/it4788/foods/food-1/images');
+    expect(
+      adapter.requests.single.headers['Authorization'],
+      'Bearer test-access-token',
+    );
+  });
+
+  test(
+    'food image lookup treats no images as empty and rejects malformed URL',
+    () async {
+      adapter.body = [];
+      expect(await repository.getPrimaryFoodImageUrl('food-1'), isNull);
+      adapter.body = [
+        {'id': 'primary', 'isPrimary': true, 'url': 'not-a-url'},
+      ];
+      await expectLater(
+        repository.getPrimaryFoodImageUrl('food-1'),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('forbidden and validation errors propagate without retry or fake empty success', () async {
     adapter.status = 403;
     adapter.body = {'message': 'Forbidden'};

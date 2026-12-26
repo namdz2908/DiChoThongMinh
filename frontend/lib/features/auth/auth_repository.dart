@@ -8,11 +8,13 @@ class AuthenticatedUser {
     required this.id,
     required this.email,
     required this.fullName,
+    this.isSystemAdmin = false,
   });
 
   final String id;
   final String email;
   final String fullName;
+  final bool isSystemAdmin;
 }
 
 class AuthRepository {
@@ -46,10 +48,14 @@ class AuthRepository {
         accessToken: payload['accessToken'] as String,
         refreshToken: payload['refreshToken'] as String,
       );
+      final isSystemAdmin = user['isSystemAdmin'] is bool
+          ? user['isSystemAdmin'] as bool
+          : false;
       return AuthenticatedUser(
         id: user['id'] as String,
         email: user['email'] as String,
         fullName: user['fullName'] is String ? user['fullName'] as String : '',
+        isSystemAdmin: isSystemAdmin,
       );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
@@ -67,6 +73,9 @@ class AuthRepository {
         id: user['id'] as String,
         email: user['email'] as String,
         fullName: user['fullName'] is String ? user['fullName'] as String : '',
+        isSystemAdmin: user['isSystemAdmin'] is bool
+            ? user['isSystemAdmin'] as bool
+            : false,
       );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
@@ -101,6 +110,18 @@ class AuthRepository {
       await api.dio.post<void>(
         'user/verify-email',
         data: {'email': email.trim().toLowerCase(), 'code': code.trim()},
+        options: Options(extra: {'skipAuth': true}),
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> sendVerificationCode({required String email}) async {
+    try {
+      await api.dio.post<void>(
+        'user/send-verification-code',
+        data: {'email': email.trim().toLowerCase()},
         options: Options(extra: {'skipAuth': true}),
       );
     } on DioException catch (error) {

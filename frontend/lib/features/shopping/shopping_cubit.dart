@@ -197,7 +197,7 @@ class ShoppingActionsCubit extends Cubit<ShoppingActionState> {
   }
 
   Future<bool> create(CreateShoppingList draft) async {
-    if (!isLeader && draft.assignedToUserId != null) return _forbidden();
+    if (!isLeader) return _forbidden();
     return _run(() => _repository.create(draft));
   }
 

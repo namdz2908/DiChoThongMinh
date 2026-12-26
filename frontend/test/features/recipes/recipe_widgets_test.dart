@@ -19,6 +19,14 @@ Finder field(String label) => find.ancestor(
 );
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  final scrollables = find.byType(Scrollable);
+  final viewportHeight =
+      tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  if (scrollables.evaluate().isNotEmpty &&
+      tester.getCenter(finder).dy >= viewportHeight) {
+    await tester.drag(scrollables.last, const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -128,25 +136,24 @@ void main() {
     expect(repo.removed, ['recipe-1']);
     expect(find.text('Mở'), findsOneWidget);
   });
-  testWidgets(
-    'Catalog unit picker supports explicit unit selection and note edit',
-    (tester) async {
-      final repo = TestRecipesRepository();
-      await host(
-        tester,
-        repo,
-        RecipeFormPage(access: recipeMember, initial: repo.value),
-      );
-      await tap(tester, find.text('Sửa nguyên liệu'));
-      await tap(tester, find.text('Đơn vị: Kilôgam (kg)'));
-      await tap(tester, find.text('Kilôgam').last);
-      await tester.enterText(field('Ghi chú nguyên liệu'), 'Luộc mềm');
-      await tap(tester, find.text('Xong'));
-      await tap(tester, find.text('Lưu công thức'));
-      expect(repo.patches.single.ingredients!.single.note, 'Luộc mềm');
-      expect(repo.patches.single.ingredients!.single.unitId, 'unit-1');
-    },
-  );
+  testWidgets('unit field supports catalog selection and note edit', (
+    tester,
+  ) async {
+    final repo = TestRecipesRepository();
+    await host(
+      tester,
+      repo,
+      RecipeFormPage(access: recipeMember, initial: repo.value),
+    );
+    await tap(tester, find.text('Sửa nguyên liệu'));
+    await tap(tester, find.byTooltip('Chọn từ danh sách'));
+    await tap(tester, find.text('Kilôgam').last);
+    await tester.enterText(field('Ghi chú nguyên liệu'), 'Luộc mềm');
+    await tap(tester, find.text('Xong'));
+    await tap(tester, find.text('Lưu công thức'));
+    expect(repo.patches.single.ingredients!.single.note, 'Luộc mềm');
+    expect(repo.patches.single.ingredients!.single.unitId, 'unit-1');
+  });
   testWidgets('without group no recipe requests; callback opens group flow', (
     tester,
   ) async {

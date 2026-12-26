@@ -9,9 +9,24 @@ void main() {
     expect(food.categoryId, 'category-1');
     expect(food.defaultUnitId, 'unit-1');
     expect(food.defaultUnit.abbreviation, 'kg');
+    expect(food.hasImages, isFalse);
     expect(food.description, isNull);
     expect(food.groupId, isNull);
   });
+
+  test(
+    'food default unit supports per-food custom labels without catalog rows',
+    () {
+      final food = CatalogFood.fromJson({
+        ...foodJson(),
+        'defaultUnit': null,
+        'defaultCustomUnit': 'nắm',
+      });
+      expect(food.defaultUnitId, isNull);
+      expect(food.defaultUnit.customUnit, 'nắm');
+      expect(food.defaultUnit.abbreviation, 'nắm');
+    },
+  );
 
   test('missing relations and wrong field types fail instead of fabricated defaults', () {
     expect(

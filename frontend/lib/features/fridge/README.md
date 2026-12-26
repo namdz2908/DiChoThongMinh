@@ -9,14 +9,14 @@ Không tạo Dio/TokenStorage riêng và không dùng dữ liệu giả khi API 
 - `FridgePage`: danh sách có phân trang, debounce tìm kiếm, lọc danh mục qua
   Catalog picker, trạng thái hạn dùng, vị trí, ngưỡng 0–60 ngày, lô đã hết và
   thứ tự hạn dùng/ngày thêm.
-- `FridgeItemFormPage`: thêm một lô, sửa số lượng/hạn dùng/vị trí/ghi chú.
-  Dùng `showCatalogFoodPicker`/`showCatalogUnitPicker`, tự chọn đơn vị mặc định
-  của thực phẩm. Chọn đơn vị khác không quy đổi quantity.
+- `FridgeItemFormPage`: thêm một lô, sửa đơn vị/số lượng/hạn dùng/vị trí/ghi
+  chú. Chọn đơn vị mặc định theo thực phẩm, chọn trong danh mục hoặc nhập đơn
+  vị riêng cho lô. Đổi đơn vị không quy đổi quantity.
 - `FridgeBulkPage`: tạo phiếu 1–100 lô, chỉ gọi API bulk sau khi người dùng gửi
   toàn bộ phiếu; giữ các lô đã nhập khi lỗi.
 - `FridgeDetailPage`: tải chi tiết từ server, sửa, consume, discard một phần
   hoặc cả lô, xác nhận xóa, 20 sự kiện gần nhất và mở lịch sử phân trang của lô.
-- `FridgeOverviewPage`: tồn theo (food, unit), cảnh báo gồm cả lô đã hết hạn và
+- `FridgeOverviewPage`: tồn theo (food, unit selection), cảnh báo gồm cả lô đã hết hạn và
   sắp hết hạn; tiêu thụ theo món qua `consume-by-food` (FEFO do Backend xử lý).
 - `FridgeHistoryPage`: lọc khoảng ngày, thực phẩm, loại sự kiện, phân trang;
   thống kê **số sự kiện toàn nhóm trong khoảng ngày** qua API stats riêng.

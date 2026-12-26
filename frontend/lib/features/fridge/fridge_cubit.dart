@@ -239,6 +239,7 @@ class FridgeActionsCubit extends Cubit<FridgeActionState> {
     () => _repository.consumeByFood(
       foodId: summary.food.id,
       unitId: summary.unit.id,
+      customUnit: summary.unit.customUnit,
       quantity: quantity,
       note: note,
     ),

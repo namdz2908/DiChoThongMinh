@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/api_client.dart';
-import '../core/page_result.dart';
 import '../features/admin/admin_cubit.dart';
 import '../features/admin/admin_models.dart';
 import '../features/admin/admin_repository.dart';
 import '../features/advanced/advanced_page.dart';
 import '../features/auth/auth_cubit.dart';
 import '../features/auth/auth_repository.dart';
+import '../features/catalog/catalog.dart';
 
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key, required this.admin});
@@ -232,14 +232,8 @@ class _AdminShellState extends State<AdminShell> {
   Future<void> _showFoodDialog({FoodItem? food}) async {
     final repository = context.read<AdminRepository>();
     late final List<FoodCategory> categories;
-    late final List<FoodUnit> units;
     try {
-      final results = await Future.wait([
-        repository.getCategories(limit: 100),
-        repository.getUnits(limit: 100),
-      ]);
-      categories = (results[0] as PageResult<FoodCategory>).items;
-      units = (results[1] as PageResult<FoodUnit>).items;
+      categories = (await repository.getCategories(limit: 100)).items;
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -257,11 +251,11 @@ class _AdminShellState extends State<AdminShell> {
       return;
     }
     if (!mounted) return;
-    if (categories.isEmpty || units.isEmpty) {
+    if (categories.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Cần có ít nhất một danh mục và đơn vị trước khi thêm thực phẩm.',
+            'Cần có ít nhất một danh mục trước khi thêm thực phẩm.',
           ),
         ),
       );
@@ -273,9 +267,8 @@ class _AdminShellState extends State<AdminShell> {
     var categoryId = categories.any((item) => item.id == food?.categoryId)
         ? food!.categoryId
         : categories.first.id;
-    var unitId = units.any((item) => item.id == food?.unitId)
-        ? food!.unitId
-        : units.first.id;
+    var unit = food?.defaultUnit;
+    var unitError = false;
 
     await showDialog<void>(
       context: context,
@@ -312,21 +305,20 @@ class _AdminShellState extends State<AdminShell> {
                   },
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: unitId,
-                  decoration: const InputDecoration(labelText: 'Đơn vị'),
-                  items: units
-                      .map(
-                        (item) => DropdownMenuItem(
-                          value: item.id,
-                          child: Text('${item.name} (${item.abbreviation})'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setDialogState(() => unitId = value);
-                  },
+                UnitInputField(
+                  value: unit,
+                  onChanged: (value) => setDialogState(() {
+                    unit = value;
+                    unitError = false;
+                  }),
                 ),
+                if (unitError)
+                  Text(
+                    'Nhập đơn vị đo hoặc chọn trong danh sách.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 if (food != null)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -360,13 +352,18 @@ class _AdminShellState extends State<AdminShell> {
               onPressed: () async {
                 final name = nameController.text.trim();
                 if (name.isEmpty) return;
+                if (unit == null) {
+                  setDialogState(() => unitError = true);
+                  return;
+                }
                 final cubit = context.read<AdminCubit>();
                 final navigator = Navigator.of(dialogContext);
                 final saved = await cubit.saveFood(
                   id: food?.id,
                   name: name,
                   categoryId: categoryId,
-                  unitId: unitId,
+                  unitId: unit!.id,
+                  customUnit: unit!.customUnit,
                   isActive: food == null ? null : isActive,
                 );
                 if (!mounted || !navigator.mounted) return;

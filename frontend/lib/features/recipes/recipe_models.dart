@@ -100,7 +100,7 @@ class RecipeIngredient {
   final String id;
   final String recipeId;
   final RecipeFood food;
-  final CatalogUnit unit;
+  final UnitMeasure unit;
   final String quantity;
   final String? note;
   final int sortOrder;
@@ -113,7 +113,7 @@ class RecipeIngredient {
       id: recipeString(json, 'id'),
       recipeId: recipeString(json, 'recipeId'),
       food: RecipeFood.fromJson(catalogJsonObject(json['food'])),
-      unit: CatalogUnit.fromJson(catalogJsonObject(json['unit'])),
+      unit: UnitMeasure.fromJson(json['unit'], json['customUnit']),
       quantity: recipeDecimal(json['quantity']),
       sortOrder: sort,
       note: recipeOptionalString(json['note']),
@@ -219,23 +219,27 @@ class RecipeIngredientInput {
   const RecipeIngredientInput({
     required this.foodId,
     required this.unitId,
+    this.customUnit,
     required this.quantity,
     required this.sortOrder,
     this.note,
   });
   final String foodId;
-  final String unitId;
+  final String? unitId;
+  final String? customUnit;
   final String quantity;
   final int sortOrder;
   final String? note;
-  Map<String, Object> toJson() {
+  Map<String, Object?> toJson() {
     recipeDecimal(quantity);
+    _validateRecipeUnit(unitId, customUnit);
     if (sortOrder < 0 || (note != null && note!.length > 200)) {
       throw const FormatException('Invalid recipe ingredient');
     }
     return {
       'foodId': foodId,
-      'unitId': unitId,
+      if (unitId != null) 'unitId': unitId,
+      if (customUnit != null) 'customUnit': customUnit,
       'quantity': quantity,
       'sortOrder': sortOrder,
       'note': ?note,
@@ -252,7 +256,7 @@ class RecipeIngredientDraft {
     this.note,
   });
   final RecipeFood food;
-  final CatalogUnit unit;
+  final UnitMeasure unit;
   final String quantity;
   final String? note;
   factory RecipeIngredientDraft.fromIngredient(RecipeIngredient item) =>
@@ -265,6 +269,7 @@ class RecipeIngredientDraft {
   RecipeIngredientInput toInput(int order) => RecipeIngredientInput(
     foodId: food.id,
     unitId: unit.id,
+    customUnit: unit.customUnit,
     quantity: quantity,
     sortOrder: order,
     note: note,
@@ -279,6 +284,7 @@ bool sameRecipeIngredients(
   for (var i = 0; i < a.length; i++) {
     if (a[i].food.id != b[i].food.id ||
         a[i].unit.id != b[i].unit.id ||
+        a[i].unit.customUnit != b[i].unit.customUnit ||
         a[i].note != b[i].note ||
         recipeScaledDecimal(a[i].quantity, 3) !=
             recipeScaledDecimal(b[i].quantity, 3)) {
@@ -286,6 +292,15 @@ bool sameRecipeIngredients(
     }
   }
   return true;
+}
+
+void _validateRecipeUnit(String? unitId, String? customUnit) {
+  if ((unitId == null) == (customUnit == null) ||
+      (unitId != null && unitId.trim().isEmpty) ||
+      (customUnit != null &&
+          (customUnit.trim().isEmpty || customUnit.trim().length > 40))) {
+    throw const FormatException('Chọn hoặc nhập đúng một đơn vị.');
+  }
 }
 
 @immutable

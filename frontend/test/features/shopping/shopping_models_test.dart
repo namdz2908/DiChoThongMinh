@@ -168,6 +168,25 @@ void main() {
       );
     },
   );
+  test('custom shopping units serialize and can replace catalog units', () {
+    expect(
+      const CreateShoppingItem(
+        foodId: 'food-1',
+        unitId: null,
+        customUnit: 'nắm',
+        quantityPlanned: '2',
+      ).toJson(),
+      {'foodId': 'food-1', 'customUnit': 'nắm', 'quantityPlanned': '2'},
+    );
+    expect(
+      const UpdateShoppingItem(
+        unitChanged: true,
+        unitId: null,
+        customUnit: ShoppingChange.set('nắm'),
+      ).toJson(),
+      {'unitId': null, 'customUnit': 'nắm'},
+    );
+  });
   test('pagination uses pageSize while normalizing to Catalog PageResult', () {
     final page = shoppingPage(
       shoppingPageJson([shoppingListJson()], total: 25),

@@ -39,14 +39,13 @@ class PreviewPolicy {
   // These fixed texts describe the current API semantics. Fail explicitly if changed.
   static const mealContract = {
     'mutation': 'preview-only; inventory is not changed',
-    'units':
-        'ingredients match inventory only when foodId and unitId are identical',
+    'units': 'ingredients match inventory only when food and unit selection are identical',
     'expiry': 'expired lots are ignored; lots expiring within three days are used as a ranking signal',
     'dietaryPreferences': 'not applied in this MVP; dietary and allergen filtering is a later integration',
   };
   static const shoppingContract = {
     'mutation': 'preview-only; user confirmation is required before creating or updating a shopping list',
-    'units': 'inventory is matched only by identical foodId and unitId; no implicit conversion',
+    'units': 'inventory is matched only by identical food and unit selection; no implicit conversion',
     'expiry': 'a stock lot is usable only when it has no expiry date or expires on/after the meal date',
   };
   factory PreviewPolicy.fromJson(Object? value, {required bool meal}) {
@@ -91,15 +90,17 @@ class MealSuggestionIngredient {
   const MealSuggestionIngredient({
     required this.foodId,
     required this.foodName,
-    required this.unitId,
     required this.unit,
+    this.unitId,
+    this.customUnit,
     required this.requiredAmount,
     required this.available,
     required this.missing,
   });
   final String foodId;
   final String foodName;
-  final String unitId;
+  final String? unitId;
+  final String? customUnit;
   final String unit;
   final String requiredAmount;
   final String available;
@@ -108,7 +109,8 @@ class MealSuggestionIngredient {
       MealSuggestionIngredient(
         foodId: recipeString(json, 'foodId'),
         foodName: recipeString(json, 'foodName'),
-        unitId: recipeString(json, 'unitId'),
+        unitId: recipeOptionalString(json['unitId']),
+        customUnit: recipeOptionalString(json['customUnit']),
         unit: recipeString(json, 'unit'),
         requiredAmount: suggestionDecimal(json['required']),
         available: suggestionDecimal(json['available']),

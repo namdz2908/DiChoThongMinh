@@ -62,33 +62,26 @@ void main() {
     expect(cubit.state.status, ShoppingStatus.success);
     expect(cubit.state.failure, isNull);
   });
-  test(
-    'non-leader cannot create with assignee or reassign through Cubit',
-    () async {
-      final repository = TestShoppingRepository();
-      final cubit = ShoppingActionsCubit(repository, isLeader: false);
-      addTearDown(cubit.close);
-      expect(await cubit.assign('list-1', 'user-2'), isFalse);
-      expect(
-        await cubit.create(
-          const CreateShoppingList(
-            name: 'Test',
-            plannedDate: '2026-12-20',
-            assignedToUserId: 'user-2',
-          ),
-        ),
-        isFalse,
-      );
-      expect(repository.calls, isEmpty);
-      expect(cubit.state.failure!.kind, ShoppingFailureKind.forbidden);
-    },
-  );
+  test('non-leader cannot create a list or reassign through Cubit', () async {
+    final repository = TestShoppingRepository();
+    final cubit = ShoppingActionsCubit(repository, isLeader: false);
+    addTearDown(cubit.close);
+    expect(await cubit.assign('list-1', 'user-2'), isFalse);
+    expect(
+      await cubit.create(
+        const CreateShoppingList(name: 'Test', plannedDate: '2026-12-20'),
+      ),
+      isFalse,
+    );
+    expect(repository.calls, isEmpty);
+    expect(cubit.state.failure!.kind, ShoppingFailureKind.forbidden);
+  });
   test(
     'duplicate submit is locked and success returns the actual server list',
     () async {
       final repository = TestShoppingRepository()
         ..createPending = Completer<ShoppingList>();
-      final cubit = ShoppingActionsCubit(repository, isLeader: false);
+      final cubit = ShoppingActionsCubit(repository, isLeader: true);
       addTearDown(cubit.close);
       const draft = CreateShoppingList(name: 'Test', plannedDate: '2026-12-20');
       final first = cubit.create(draft);

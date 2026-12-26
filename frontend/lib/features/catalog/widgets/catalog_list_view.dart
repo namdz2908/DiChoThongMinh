@@ -12,6 +12,7 @@ class CatalogListView<T> extends StatefulWidget {
     required this.label,
     required this.titleOf,
     required this.subtitleOf,
+    this.leadingOf,
     this.onSelected,
     this.enabled,
     this.filter,
@@ -20,6 +21,7 @@ class CatalogListView<T> extends StatefulWidget {
   final String label;
   final String Function(T) titleOf;
   final String Function(T) subtitleOf;
+  final Widget Function(T)? leadingOf;
   final ValueChanged<T>? onSelected;
   final bool Function(T)? enabled;
   final Widget? filter;
@@ -138,6 +140,7 @@ class _CatalogListViewState<T> extends State<CatalogListView<T>> {
                             state.failure == null &&
                             (widget.enabled?.call(item) ?? true);
                         return ListTile(
+                          leading: widget.leadingOf?.call(item),
                           title: Text(widget.titleOf(item)),
                           subtitle: Text(widget.subtitleOf(item)),
                           enabled: selectable,

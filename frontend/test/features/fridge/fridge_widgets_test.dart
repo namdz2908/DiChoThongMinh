@@ -44,6 +44,14 @@ Finder _field(String label) => find.ancestor(
 );
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  final scrollables = find.byType(Scrollable);
+  final viewportHeight =
+      tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  if (scrollables.evaluate().isNotEmpty &&
+      tester.getCenter(finder).dy >= viewportHeight) {
+    await tester.drag(scrollables.last, const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -126,7 +134,10 @@ void main() {
         const FridgeItemFormPage(membership: testMembership),
       );
       await _selectFood(tester);
-      expect(find.text('Kilôgam (kg)'), findsOneWidget);
+      expect(
+        tester.widget<TextFormField>(_field('Đơn vị đo')).controller!.text,
+        'Kilôgam',
+      );
       await tester.enterText(_field('Số lượng'), '1.125');
       await tester.enterText(_field('Hạn dùng (YYYY-MM-DD)'), '2026-12-25');
       await _tap(tester, find.text('Lưu'));

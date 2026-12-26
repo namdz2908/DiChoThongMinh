@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../advanced/advanced_cubit.dart';
+import '../advanced/advanced_page.dart';
+import '../advanced/advanced_repository.dart';
 import 'meal_plan_cubit.dart';
 import 'meal_plan_detail_page.dart';
 import 'meal_plan_form_page.dart';
@@ -130,6 +133,17 @@ class _PlansScreenState extends State<_PlansScreen> {
           title: const Text('Kế hoạch bữa ăn'),
           actions: [
             IconButton(
+              tooltip: 'Gợi ý theo chế độ ăn',
+              onPressed: () => _open(
+                BlocProvider(
+                  create: (routeContext) =>
+                      AdvancedCubit(routeContext.read<AdvancedRepository>()),
+                  child: const AdvancedPage(initialTabIndex: 1),
+                ),
+              ),
+              icon: const Icon(Icons.eco_outlined),
+            ),
+            IconButton(
               tooltip: 'Tải lại',
               onPressed: loading
                   ? null
@@ -149,6 +163,12 @@ class _PlansScreenState extends State<_PlansScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
+              Text(
+                'Lên lịch bữa ăn ngon cho gia đình',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Colors.grey.shade700),
+              ),
+              const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () =>
                     _open(MealSuggestionsPage(access: widget.access)),
@@ -206,6 +226,11 @@ class _PlansScreenState extends State<_PlansScreen> {
               for (final plan in page?.items ?? <MealPlan>[])
                 Card(
                   child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFE7F1E5),
+                      foregroundColor: const Color(0xFF176044),
+                      child: const Icon(Icons.restaurant_menu_outlined),
+                    ),
                     title: Text(
                       '${mealPeriodLabel(plan.mealPeriod)} · ${plan.plannedDate}',
                     ),

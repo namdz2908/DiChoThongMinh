@@ -193,7 +193,8 @@ class TestFridgeRepository implements FridgeRepository {
   @override
   Future<void> consumeByFood({
     required String foodId,
-    required String unitId,
+    required String? unitId,
+    String? customUnit,
     required String quantity,
     String? note,
   }) async {

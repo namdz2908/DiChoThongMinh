@@ -17,7 +17,8 @@ abstract interface class FridgeRepository {
   Future<FridgeItem> discard(String id, {String? quantity, String? note});
   Future<void> consumeByFood({
     required String foodId,
-    required String unitId,
+    required String? unitId,
+    String? customUnit,
     required String quantity,
     String? note,
   });
@@ -149,7 +150,8 @@ class ApiFridgeRepository implements FridgeRepository {
   @override
   Future<void> consumeByFood({
     required String foodId,
-    required String unitId,
+    required String? unitId,
+    String? customUnit,
     required String quantity,
     String? note,
   }) async {
@@ -160,7 +162,8 @@ class ApiFridgeRepository implements FridgeRepository {
         'fridge-items/consume-by-food',
         data: {
           'foodId': foodId,
-          'unitId': unitId,
+          'unitId': ?unitId,
+          'customUnit': ?customUnit,
           'quantity': quantity.trim(),
           'note': ?note,
         },
@@ -168,6 +171,7 @@ class ApiFridgeRepository implements FridgeRepository {
     );
     if (json['foodId'] != foodId ||
         json['unitId'] != unitId ||
+        json['customUnit'] != customUnit ||
         quantityThousandths(fridgeDecimal(json, 'consumedQuantity')) !=
             quantityThousandths(quantity)) {
       throw const FormatException('Invalid consumption response');

@@ -23,15 +23,22 @@ class AdvancedState {
     bool? isLoading,
     String? error,
     bool clearError = false,
+    bool clearBudgetPreview = false,
+    bool clearMealPreview = false,
+    bool clearBarcodeProduct = false,
     BudgetPreview? budgetPreview,
     MealSuggestionPreview? mealPreview,
     BarcodeProduct? barcodeProduct,
   }) => AdvancedState(
     isLoading: isLoading ?? this.isLoading,
     error: clearError ? null : error ?? this.error,
-    budgetPreview: budgetPreview ?? this.budgetPreview,
-    mealPreview: mealPreview ?? this.mealPreview,
-    barcodeProduct: barcodeProduct ?? this.barcodeProduct,
+    budgetPreview: clearBudgetPreview
+        ? null
+        : budgetPreview ?? this.budgetPreview,
+    mealPreview: clearMealPreview ? null : mealPreview ?? this.mealPreview,
+    barcodeProduct: clearBarcodeProduct
+        ? null
+        : barcodeProduct ?? this.barcodeProduct,
   );
 }
 
@@ -44,7 +51,13 @@ class AdvancedCubit extends Cubit<AdvancedState> {
     required String shoppingListId,
     required String budgetAmount,
   }) async {
-    emit(state.copyWith(isLoading: true, clearError: true));
+    emit(
+      state.copyWith(
+        isLoading: true,
+        clearError: true,
+        clearBudgetPreview: true,
+      ),
+    );
     try {
       final result = await _repository.previewBudget(
         shoppingListId: shoppingListId,
@@ -68,7 +81,9 @@ class AdvancedCubit extends Cubit<AdvancedState> {
     List<String>? dietaryTagIds,
     List<String>? allergenIds,
   }) async {
-    emit(state.copyWith(isLoading: true, clearError: true));
+    emit(
+      state.copyWith(isLoading: true, clearError: true, clearMealPreview: true),
+    );
     try {
       final result = await _repository.previewMeals(
         servings: servings,
@@ -89,7 +104,13 @@ class AdvancedCubit extends Cubit<AdvancedState> {
   }
 
   Future<void> lookupBarcode(String barcode) async {
-    emit(state.copyWith(isLoading: true, clearError: true));
+    emit(
+      state.copyWith(
+        isLoading: true,
+        clearError: true,
+        clearBarcodeProduct: true,
+      ),
+    );
     try {
       final result = await _repository.lookupBarcode(barcode);
       emit(state.copyWith(isLoading: false, barcodeProduct: result));
@@ -103,5 +124,9 @@ class AdvancedCubit extends Cubit<AdvancedState> {
         ),
       );
     }
+  }
+
+  void clearBarcodeProduct() {
+    emit(state.copyWith(clearBarcodeProduct: true, clearError: true));
   }
 }

@@ -85,7 +85,8 @@ tùy chọn. Hai trang có `initialQuery` cho caller đặt điều kiện khở
   hoặc BigInt để tính lại thiếu/đủ. coveragePercent/expiringSoonScore là số
   thống kê đúng kiểu BE, kiểm tra hữu hạn và phạm vi phù hợp; score có thể >1.
 - Meal preview bỏ lô đã hết hạn và ưu tiên nguyên liệu sắp hết hạn trong 3 ngày;
-  matching bằng foodId/unitId. Không áp dụng dietary/allergen trong MVP.
+  matching bằng foodId và lựa chọn đơn vị chính xác (`unitId` hoặc
+  `customUnit`). Không áp dụng dietary/allergen trong MVP.
   Không có khẩu phần gốc: BE trả lượng chưa scale kèm warning; UI giữ nguyên
   các lượng và hiển thị cảnh báo, không giả điều chỉnh theo khẩu phần yêu cầu.
 - Shopping preview phân bổ lô còn hạn đến ngày từng bữa ăn, chỉ trả dòng thiếu.

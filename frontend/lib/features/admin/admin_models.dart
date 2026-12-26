@@ -1,3 +1,5 @@
+import '../catalog/catalog_models.dart';
+
 class AdminUser {
   const AdminUser({
     required this.id,
@@ -66,30 +68,31 @@ class FoodItem {
     required this.name,
     required this.isActive,
     required this.categoryName,
-    required this.unitName,
+    required this.defaultUnit,
     required this.categoryId,
-    required this.unitId,
   });
 
   final String id;
   final String name;
   final bool isActive;
   final String categoryName;
-  final String unitName;
+  final UnitMeasure defaultUnit;
   final String categoryId;
-  final String unitId;
+  String get unitName => defaultUnit.displayName;
+  String? get unitId => defaultUnit.id;
 
   factory FoodItem.fromJson(Map<String, dynamic> json) {
     final category = _jsonMap(json['category']);
-    final unit = _jsonMap(json['defaultUnit']);
     return FoodItem(
       id: _string(json, 'id'),
       name: _string(json, 'name'),
       isActive: _bool(json, 'isActive'),
       categoryName: _string(category, 'name'),
-      unitName: _string(unit, 'name'),
+      defaultUnit: UnitMeasure.fromJson(
+        json['defaultUnit'],
+        json['defaultCustomUnit'],
+      ),
       categoryId: _string(category, 'id'),
-      unitId: _string(unit, 'id'),
     );
   }
 }

@@ -42,6 +42,7 @@ class _AuthPageState extends State<AuthPage> {
   final _name = TextEditingController();
   final _code = TextEditingController();
   bool _registering = false;
+  bool _requestingVerification = false;
   bool _obscurePassword = true;
 
   @override
@@ -57,7 +58,17 @@ class _AuthPageState extends State<AuthPage> {
     if (!_formKey.currentState!.validate()) return;
     if (state.verificationEmail != null) {
       final verified = await context.read<AuthCubit>().verifyEmail(_code.text);
-      if (verified && mounted) _code.clear();
+      if (verified && mounted) {
+        _code.clear();
+        setState(() {
+          _registering = false;
+          _requestingVerification = false;
+        });
+      }
+      return;
+    }
+    if (_requestingVerification) {
+      await context.read<AuthCubit>().sendVerificationCode(_email.text);
       return;
     }
     if (_registering) {
@@ -71,10 +82,29 @@ class _AuthPageState extends State<AuthPage> {
     await context.read<AuthCubit>().login(_email.text, _password.text);
   }
 
+  Widget _emailField() => TextFormField(
+    controller: _email,
+    keyboardType: TextInputType.emailAddress,
+    textInputAction: TextInputAction.next,
+    autofillHints: const [AutofillHints.username],
+    decoration: const InputDecoration(
+      labelText: 'Email',
+      prefixIcon: Icon(Icons.email_outlined),
+    ),
+    validator: (value) {
+      final email = value?.trim() ?? '';
+      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+        return 'Vui lòng nhập email hợp lệ';
+      }
+      return null;
+    },
+  );
+
   @override
   Widget build(BuildContext context) => BlocBuilder<AuthCubit, AuthState>(
     builder: (context, state) {
       final verifying = state.verificationEmail != null;
+      final requestingVerification = _requestingVerification && !verifying;
       return Scaffold(
         body: Center(
           child: SingleChildScrollView(
@@ -98,6 +128,8 @@ class _AuthPageState extends State<AuthPage> {
                         Text(
                           verifying
                               ? 'Xác minh email'
+                              : requestingVerification
+                              ? 'Kích hoạt tài khoản'
                               : _registering
                               ? 'Tạo tài khoản'
                               : 'Chào mừng trở lại',
@@ -108,7 +140,9 @@ class _AuthPageState extends State<AuthPage> {
                         const SizedBox(height: 6),
                         Text(
                           verifying
-                              ? 'Mã xác minh đã được gửi tới ${state.verificationEmail}'
+                              ? 'Nhập mã trong email gửi tới ${state.verificationEmail}, hoặc chọn gửi lại nếu chưa nhận được.'
+                              : requestingVerification
+                              ? 'Nhập email đã đăng ký để nhận mã kích hoạt.'
                               : widget.adminContext
                               ? 'Đăng nhập để truy cập trang quản trị'
                               : 'Đi chợ thông minh cùng gia đình',
@@ -134,6 +168,8 @@ class _AuthPageState extends State<AuthPage> {
                                 ? null
                                 : 'Mã xác minh phải gồm 6 chữ số',
                           )
+                        else if (requestingVerification)
+                          _emailField()
                         else ...[
                           if (_registering) ...[
                             TextFormField(
@@ -153,24 +189,7 @@ class _AuthPageState extends State<AuthPage> {
                             ),
                             const SizedBox(height: 14),
                           ],
-                          TextFormField(
-                            controller: _email,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.username],
-                            decoration: const InputDecoration(
-                              labelText: 'Email',
-                              prefixIcon: Icon(Icons.email_outlined),
-                            ),
-                            validator: (value) {
-                              final email = value?.trim() ?? '';
-                              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                  .hasMatch(email)) {
-                                return 'Vui lòng nhập email hợp lệ';
-                              }
-                              return null;
-                            },
-                          ),
+                          _emailField(),
                           const SizedBox(height: 14),
                           TextFormField(
                             controller: _password,
@@ -221,21 +240,52 @@ class _AuthPageState extends State<AuthPage> {
                               : Text(
                                   verifying
                                       ? 'Xác minh'
+                                      : requestingVerification
+                                      ? 'Gửi mã kích hoạt'
                                       : _registering
                                       ? 'Đăng ký'
                                       : 'Đăng nhập',
                                 ),
                         ),
+                        if (verifying) ...[
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: state.isSubmitting
+                                ? null
+                                : () async {
+                                    final sent = await context
+                                        .read<AuthCubit>()
+                                        .sendVerificationCode(
+                                          state.verificationEmail!,
+                                        );
+                                    if (sent && mounted) _code.clear();
+                                  },
+                            child: const Text('Gửi lại mã xác minh'),
+                          ),
+                        ],
+                        if (!widget.adminContext &&
+                            !verifying &&
+                            !_registering &&
+                            !requestingVerification)
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _requestingVerification = true),
+                            child: const Text('Chưa nhận được mã kích hoạt?'),
+                          ),
                         if (!widget.adminContext || verifying) ...[
                           const SizedBox(height: 10),
                           TextButton(
                             onPressed: state.isSubmitting
                                 ? null
                                 : () {
-                                    if (verifying) {
+                                    if (verifying || requestingVerification) {
                                       context
                                           .read<AuthCubit>()
                                           .cancelVerification();
+                                      setState(() {
+                                        _registering = false;
+                                        _requestingVerification = false;
+                                      });
                                     } else {
                                       setState(
                                         () => _registering = !_registering,
@@ -244,6 +294,8 @@ class _AuthPageState extends State<AuthPage> {
                                   },
                             child: Text(
                               verifying
+                                  ? 'Quay lại đăng nhập'
+                                  : requestingVerification
                                   ? 'Quay lại đăng nhập'
                                   : _registering
                                   ? 'Đã có tài khoản? Đăng nhập'

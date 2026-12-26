@@ -169,7 +169,8 @@ class AdminCubit extends Cubit<AdminState> {
     String? id,
     required String name,
     required String categoryId,
-    required String unitId,
+    required String? unitId,
+    required String? customUnit,
     bool? isActive,
   }) => _mutate(
     () => id == null
@@ -177,12 +178,14 @@ class AdminCubit extends Cubit<AdminState> {
             name: name,
             categoryId: categoryId,
             unitId: unitId,
+            customUnit: customUnit,
           )
         : _repository.updateFood(
             id: id,
             name: name,
             categoryId: categoryId,
             unitId: unitId,
+            customUnit: customUnit,
             isActive: isActive,
           ),
   );

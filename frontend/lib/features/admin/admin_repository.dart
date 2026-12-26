@@ -128,24 +128,28 @@ class AdminRepository {
   Future<void> createFood({
     required String name,
     required String categoryId,
-    required String unitId,
+    required String? unitId,
+    required String? customUnit,
   }) => _post('foods', {
     'name': name.trim(),
     'categoryId': categoryId,
-    'defaultUnitId': unitId,
+    'defaultUnitId': ?unitId,
+    'defaultCustomUnit': ?customUnit,
   });
 
   Future<void> updateFood({
     required String id,
     required String name,
     required String categoryId,
-    required String unitId,
+    required String? unitId,
+    required String? customUnit,
     bool? isActive,
   }) {
     final data = <String, Object?>{
       'name': name.trim(),
       'categoryId': categoryId,
       'defaultUnitId': unitId,
+      'defaultCustomUnit': customUnit,
     };
     if (isActive != null) data['isActive'] = isActive;
     return _patch('foods/$id', data);

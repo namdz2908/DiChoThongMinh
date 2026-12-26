@@ -141,7 +141,7 @@ class ShoppingItem {
   final String id;
   final String listId;
   final ShoppingFood food;
-  final CatalogUnit unit;
+  final UnitMeasure unit;
   final String? productId;
   final String? productBrand;
   final String quantityPlanned;
@@ -158,7 +158,7 @@ class ShoppingItem {
       id: shoppingString(json, 'id'),
       listId: shoppingString(json, 'listId'),
       food: ShoppingFood.fromJson(catalogJsonObject(json['food'])),
-      unit: CatalogUnit.fromJson(catalogJsonObject(json['unit'])),
+      unit: UnitMeasure.fromJson(json['unit'], json['customUnit']),
       productId: shoppingOptionalString(json['productId']),
       productBrand: product == null
           ? null
@@ -320,7 +320,7 @@ class CreateShoppingList {
   final String? note;
   final String? budgetAmount;
   final String? assignedToUserId;
-  Map<String, Object> toJson() {
+  Map<String, Object?> toJson() {
     validateShoppingListRequest(
       name: name,
       date: plannedDate,
@@ -377,23 +377,27 @@ class CreateShoppingItem {
     required this.foodId,
     required this.unitId,
     required this.quantityPlanned,
+    this.customUnit,
     this.estimatedUnitPrice,
     this.note,
   });
   final String foodId;
-  final String unitId;
+  final String? unitId;
+  final String? customUnit;
   final String quantityPlanned;
   final String? estimatedUnitPrice;
   final String? note;
-  Map<String, Object> toJson() {
+  Map<String, Object?> toJson() {
     shoppingDecimal(quantityPlanned, money: false, positive: true);
     shoppingOptionalDecimal(estimatedUnitPrice, money: true);
+    _validateUnitSelection(unitId, customUnit);
     if (note != null && note!.length > 1000) {
       throw const FormatException('Shopping note too long');
     }
     return {
       'foodId': foodId,
-      'unitId': unitId,
+      if (unitId != null) 'unitId': unitId,
+      if (customUnit != null) 'customUnit': customUnit,
       'quantityPlanned': quantityPlanned,
       'estimatedUnitPrice': ?estimatedUnitPrice,
       'note': ?note,
@@ -406,6 +410,8 @@ class UpdateShoppingItem {
   const UpdateShoppingItem({
     this.foodId,
     this.unitId,
+    this.customUnit = const ShoppingChange.unchanged(),
+    this.unitChanged = false,
     this.quantityPlanned,
     this.status,
     this.productId = const ShoppingChange.unchanged(),
@@ -416,6 +422,8 @@ class UpdateShoppingItem {
   });
   final String? foodId;
   final String? unitId;
+  final ShoppingChange<String> customUnit;
+  final bool unitChanged;
   final String? quantityPlanned;
   final ShoppingItemStatus? status;
   final ShoppingChange<String> productId;
@@ -436,9 +444,15 @@ class UpdateShoppingItem {
     if (note.value != null && note.value!.length > 1000) {
       throw const FormatException('Shopping note too long');
     }
+    if (unitChanged || unitId != null || customUnit.changed) {
+      _validateUnitSelection(unitId, customUnit.value);
+    }
     return shoppingNonEmptyPatch({
       'foodId': ?foodId,
-      'unitId': ?unitId,
+      if (unitChanged || unitId != null || customUnit.changed) ...{
+        'unitId': unitId,
+        'customUnit': customUnit.value,
+      },
       'quantityPlanned': ?quantityPlanned,
       if (status != null) 'status': status!.name,
       if (productId.changed) 'productId': productId.value,
@@ -452,6 +466,15 @@ class UpdateShoppingItem {
         'actualUnitPrice': actualUnitPrice.value,
       if (note.changed) 'note': note.value,
     });
+  }
+}
+
+void _validateUnitSelection(String? unitId, String? customUnit) {
+  if ((unitId == null) == (customUnit == null) ||
+      (unitId != null && unitId.trim().isEmpty) ||
+      (customUnit != null &&
+          (customUnit.trim().isEmpty || customUnit.trim().length > 40))) {
+    throw const FormatException('Chọn hoặc nhập đúng một đơn vị.');
   }
 }
 

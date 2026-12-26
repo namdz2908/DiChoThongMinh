@@ -127,19 +127,53 @@ class _GroupDetails extends StatelessWidget {
           ),
         if (state.groups.length > 1) const SizedBox(height: 12),
         Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.groups_outlined)),
-            title: Text(state.groupName ?? ''),
-            subtitle: Text('${state.members.length} thành viên'),
-            trailing: state.isLeader
-                ? FilledButton.icon(
-                    onPressed: state.isSubmitting
-                        ? null
-                        : () => _addMember(context),
-                    icon: const Icon(Icons.person_add_outlined),
-                    label: const Text('Thêm'),
-                  )
-                : null,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.groups_outlined),
+                  ),
+                  title: Text(state.groupName ?? ''),
+                  subtitle: Text('${state.members.length} thành viên'),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: state.isSubmitting
+                          ? null
+                          : () => _addMember(context),
+                      icon: const Icon(Icons.person_add_outlined),
+                      label: const Text('Thêm thành viên'),
+                    ),
+                    if (state.isLeader)
+                      TextButton.icon(
+                        onPressed: state.isSubmitting
+                            ? null
+                            : () => _deleteGroup(context),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Xóa nhóm'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: state.isSubmitting
+                            ? null
+                            : () => _leaveGroup(context),
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Rời nhóm'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -214,6 +248,28 @@ class _GroupDetails extends StatelessWidget {
     );
     if (confirmed && context.mounted && member.username != null) {
       await context.read<GroupCubit>().removeMember(member.username!);
+    }
+  }
+
+  Future<void> _leaveGroup(BuildContext context) async {
+    final confirmed = await _confirm(
+      context,
+      'Rời nhóm?',
+      'Bạn sẽ rời khỏi nhóm "${state.groupName}".',
+    );
+    if (confirmed && context.mounted) {
+      await context.read<GroupCubit>().leaveGroup();
+    }
+  }
+
+  Future<void> _deleteGroup(BuildContext context) async {
+    final confirmed = await _confirm(
+      context,
+      'Xóa nhóm?',
+      'Nhóm "${state.groupName}" cùng dữ liệu tủ lạnh, mua sắm, công thức và kế hoạch bữa ăn sẽ bị xóa. Các thành viên sẽ được thông báo.',
+    );
+    if (confirmed && context.mounted) {
+      await context.read<GroupCubit>().deleteGroup();
     }
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'fridge_cubit.dart';
 import 'fridge_history_page.dart';
 import 'fridge_item_form_page.dart';
@@ -99,20 +100,168 @@ class _DetailScreen extends StatelessWidget {
               onRefresh: () => context.read<FridgeDetailCubit>().load(),
               children: [
                 if (item != null) ...[
-                  Text(
-                    item.food.name,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  Card(
+                    color: AppColors.leaf,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 62,
+                            height: 62,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD7E9D1),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Icon(
+                              Icons.eco_outlined,
+                              color: AppColors.forest,
+                              size: 34,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      item.food.category.name,
+                                      style: const TextStyle(
+                                        color: AppColors.forest,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  item.food.name,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Tùy chọn lô thực phẩm',
+                            enabled: enabled,
+                            onSelected: (action) {
+                              if (action == 'delete') _remove(context, item);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Xóa lô thực phẩm'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+                  if (item.expiryStatus == FridgeExpiryStatus.EXPIRING ||
+                      item.expiryStatus == FridgeExpiryStatus.EXPIRED)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.amber,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            color: AppColors.amberInk,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.expiryStatus ==
+                                          FridgeExpiryStatus.EXPIRED
+                                      ? expiryLabel(item.expiryStatus)
+                                      : item.daysUntilExpiry == null
+                                      ? expiryLabel(item.expiryStatus)
+                                      : item.daysUntilExpiry == 0
+                                      ? 'Hạn dùng hôm nay'
+                                      : 'Còn ${item.daysUntilExpiry} ngày sử dụng',
+                                  style: const TextStyle(
+                                    color: AppColors.amberInk,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  item.expiryDate == null
+                                      ? 'Ưu tiên kiểm tra thực phẩm này.'
+                                      : 'Hạn dùng: ${item.expiryDate}',
+                                  style: const TextStyle(
+                                    color: AppColors.amberInk,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   Text(
-                    '${item.quantity} ${item.unit.name} (${item.unit.abbreviation})',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    'Thông tin bảo quản',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  Text(
-                    '${expiryLabel(item.expiryStatus)} · ${item.expiryDate ?? 'Không hạn dùng'}',
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: Text(
+                            '${item.quantity} ${item.unit.name} (${item.unit.abbreviation})',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: const Text('Số lượng'),
+                          trailing: const Icon(Icons.straighten_outlined),
+                        ),
+                        const Divider(indent: 16, endIndent: 16),
+                        ListTile(
+                          title: Text(
+                            item.storageLocation ?? 'Chưa đặt vị trí',
+                          ),
+                          subtitle: const Text('Vị trí bảo quản'),
+                          trailing: const Icon(Icons.expand_more),
+                        ),
+                        const Divider(indent: 16, endIndent: 16),
+                        ListTile(
+                          title: Text(item.expiryDate ?? 'Không có hạn dùng'),
+                          subtitle: Text(
+                            'Hạn dùng · ${expiryLabel(item.expiryStatus)}',
+                          ),
+                          trailing: const Icon(Icons.expand_more),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text('Vị trí: ${item.storageLocation ?? 'Chưa đặt'}'),
                   if (item.note != null) Text('Ghi chú: ${item.note}'),
-                  Text('Thêm lúc: ${fridgeDisplayTime(item.addedAt)}'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Được thêm vào tủ lạnh lúc ${fridgeDisplayTime(item.addedAt)}',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.muted),
+                    ),
+                  ),
                   if (action.failure != null)
                     FridgeErrorPanel(failure: action.failure!),
                   Wrap(

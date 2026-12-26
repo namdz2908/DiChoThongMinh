@@ -14,6 +14,7 @@ String notificationStatusLabel(NotificationDeliveryStatus status) =>
     };
 String notificationTypeLabel(String type) => switch (type) {
   'FRIDGE_EXPIRY_DIGEST' => 'Nhắc hạn thực phẩm',
+  'GROUP_DELETED' => 'Nhóm đã bị xóa',
   'SHOPPING_LIST_ASSIGNED' => 'Phân công mua sắm',
   'TEST_PUSH' => 'Thông báo thử',
   _ => 'Loại khác: $type',

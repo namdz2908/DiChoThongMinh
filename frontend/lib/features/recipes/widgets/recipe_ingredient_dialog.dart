@@ -36,7 +36,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
   late final _quantity = TextEditingController(text: widget.initial?.quantity);
   late final _note = TextEditingController(text: widget.initial?.note);
   late RecipeFood? _food = widget.initial?.food;
-  late CatalogUnit? _unit = widget.initial?.unit;
+  late UnitMeasure? _unit = widget.initial?.unit;
   String? _error;
   @override
   void dispose() {
@@ -62,11 +62,6 @@ class _IngredientDialogState extends State<_IngredientDialog> {
       _unit = food.defaultUnit;
       _error = null;
     });
-  }
-
-  Future<void> _pickUnit() async {
-    final unit = await showCatalogUnitPicker(context);
-    if (mounted && unit != null) setState(() => _unit = unit);
   }
 
   void _save() {
@@ -112,13 +107,9 @@ class _IngredientDialogState extends State<_IngredientDialog> {
               onPressed: _pickFood,
               child: Text(_food?.name ?? 'Chọn thực phẩm'),
             ),
-            OutlinedButton(
-              onPressed: _pickUnit,
-              child: Text(
-                _unit == null
-                    ? 'Chọn đơn vị'
-                    : 'Đơn vị: ${_unit!.name} (${_unit!.abbreviation})',
-              ),
+            UnitInputField(
+              value: _unit,
+              onChanged: (unit) => setState(() => _unit = unit),
             ),
             const Text('Số lượng dùng theo đơn vị đã chọn; không tự quy đổi.'),
             TextFormField(

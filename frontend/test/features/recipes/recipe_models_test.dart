@@ -121,6 +121,23 @@ void main() {
       );
     },
   );
+  test('recipe ingredients support per-record custom unit labels', () {
+    expect(
+      const RecipeIngredientInput(
+        foodId: 'food-1',
+        unitId: null,
+        customUnit: 'nhúm',
+        quantity: '2',
+        sortOrder: 0,
+      ).toJson(),
+      {
+        'foodId': 'food-1',
+        'customUnit': 'nhúm',
+        'quantity': '2',
+        'sortOrder': 0,
+      },
+    );
+  });
   test('patch distinguishes omitted, null clears and empty replacement; no scope/image writes', () {
     expect(UpdateRecipe(name: 'Tên mới').toJson(), {'name': 'Tên mới'});
     expect(

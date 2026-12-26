@@ -1,4 +1,6 @@
 import 'package:di_cho_thong_minh/core/api_client.dart';
+import 'package:di_cho_thong_minh/core/token_storage.dart';
+import 'package:di_cho_thong_minh/features/advanced/advanced_repository.dart';
 import 'package:di_cho_thong_minh/features/catalog/catalog.dart';
 import 'package:di_cho_thong_minh/features/shopping/shopping.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +45,14 @@ Finder _field(String label) => find.ancestor(
 );
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  final scrollables = find.byType(Scrollable);
+  final viewportHeight =
+      tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  if (scrollables.evaluate().isNotEmpty &&
+      tester.getCenter(finder).dy >= viewportHeight) {
+    await tester.drag(scrollables.last, const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -128,27 +138,71 @@ void main() {
       expect(find.text('Chưa có danh sách phù hợp.'), findsOneWidget);
     },
   );
-  testWidgets(
-    'member creates a list without assignment and is taken to its server detail',
-    (tester) async {
-      final repository = TestShoppingRepository();
-      await tester.pumpWidget(
-        _app(repository, ShoppingPage(membership: shoppingMember)),
-      );
-      await tester.pumpAndSettle();
-      await _tap(tester, find.text('Tạo danh sách'));
-      expect(find.text('Người mua'), findsNothing);
-      await tester.enterText(_field('Tên danh sách'), 'Mua hôm nay');
-      await tester.enterText(_field('Ngày dự kiến (YYYY-MM-DD)'), '2026-12-20');
-      await tester.enterText(_field('Ngân sách'), '123456.75');
-      await _tap(tester, find.text('Lưu danh sách'));
-      expect(repository.lastCreate!.assignedToUserId, isNull);
-      expect(repository.lastCreate!.budgetAmount, '123456.75');
-      expect(find.text('Chi tiết mua sắm'), findsOneWidget);
-      expect(find.text('Mua hôm nay'), findsOneWidget);
-      expect(find.text('Thêm mặt hàng'), findsOneWidget);
-    },
-  );
+  testWidgets('member cannot access the create-list action', (tester) async {
+    final repository = TestShoppingRepository();
+    await tester.pumpWidget(
+      _app(repository, ShoppingPage(membership: shoppingMember)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('Mua sắm cùng gia đình'), findsOneWidget);
+    expect(repository.calls, ['lists']);
+  });
+  testWidgets('member cannot open the create-list form directly', (
+    tester,
+  ) async {
+    final repository = TestShoppingRepository();
+    await tester.pumpWidget(
+      _app(repository, ShoppingListFormPage(membership: shoppingMember)),
+    );
+    expect(
+      find.text('Chỉ trưởng nhóm được tạo danh sách mua sắm.'),
+      findsOneWidget,
+    );
+    expect(find.text('Lưu danh sách'), findsNothing);
+    expect(repository.calls, isEmpty);
+  });
+  testWidgets('leader can access the create-list action', (tester) async {
+    final repository = TestShoppingRepository();
+    await tester.pumpWidget(
+      _app(repository, ShoppingPage(membership: shoppingLeader)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    await _tap(tester, find.text('Tạo danh sách'));
+    expect(find.text('Tên danh sách'), findsOneWidget);
+    expect(find.text('Lưu danh sách'), findsOneWidget);
+    expect(repository.calls, ['lists']);
+  });
+  testWidgets('budget optimizer entry opens with the selected list', (
+    tester,
+  ) async {
+    final repository = TestShoppingRepository();
+    await tester.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<ShoppingRepository>.value(value: repository),
+          RepositoryProvider<AdvancedRepository>.value(
+            value: AdvancedRepository(
+              ApiClient(tokenStorage: const TokenStorage()),
+            ),
+          ),
+          RepositoryProvider<CatalogRepository>(
+            create: (_) => TestCatalogRepository(),
+          ),
+        ],
+        child: MaterialApp(home: ShoppingPage(membership: shoppingMember)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Tối ưu theo ngân sách'));
+    expect(find.text('Tính năng thông minh'), findsOneWidget);
+    expect(find.text('Mã danh sách mua sắm'), findsOneWidget);
+    expect(find.text('Ngân sách bạn có (VND)'), findsOneWidget);
+    expect(find.text('list-1'), findsOneWidget);
+    expect(find.text('100000.25'), findsOneWidget);
+    expect(find.text('Mã chế độ ăn'), findsNothing);
+  });
   testWidgets('metadata edit clears budget/note and preserves items', (
     tester,
   ) async {
@@ -179,7 +233,10 @@ void main() {
         ShoppingItemFormPage(membership: shoppingMember, list: repository.list),
       );
       await _pickFood(tester);
-      expect(find.text('Kilôgam (kg)'), findsOneWidget);
+      expect(
+        tester.widget<TextFormField>(_field('Đơn vị đo')).controller!.text,
+        'Kilôgam',
+      );
       await tester.enterText(_field('Số lượng dự kiến'), '1.125');
       await tester.enterText(_field('Đơn giá dự kiến'), '25000.50');
       await _tap(tester, find.text('Lưu mặt hàng'));

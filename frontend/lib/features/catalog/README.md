@@ -6,8 +6,9 @@ fallback. Dữ liệu test chỉ nằm trong `frontend/test/features/catalog/`.
 
 ## Thành phần
 
-- `CatalogCategory`, `CatalogFood`, `CatalogUnit`: immutable, parse JSON tại
-  Repository boundary; Food giữ quan hệ category/defaultUnit cho form khác.
+- `CatalogCategory`, `CatalogFood`, `CatalogUnit`, `UnitMeasure`: immutable,
+  parse JSON tại Repository boundary; Food giữ đơn vị mặc định dạng catalog
+  hoặc custom riêng của Food.
 - `CatalogRepository` là contract; `ApiCatalogRepository` nhận **ApiClient đang
   dùng chung trong app**, giữ nguyên interceptor refresh token/secure storage.
 - `PageResult<T>` chuẩn hóa `data/meta.limit` thành `items/pageSize`, giữ page
@@ -17,8 +18,13 @@ fallback. Dữ liệu test chỉ nằm trong `frontend/test/features/catalog/`.
   retry và loại kết quả request cũ. Không gọi Dio trong Cubit/Widget.
 - `CatalogPage`: ba tab, tìm kiếm có debounce, phân trang, lọc thực phẩm theo
   danh mục, kéo để tải lại. Thực phẩm được query `isActive=true`.
+- Danh sách thực phẩm và bộ chọn tải ảnh đại diện từ API ảnh có signed URL;
+  ảnh thiếu hoặc không tải được hiển thị biểu tượng thay thế.
 - `showCatalogFoodPicker`, `showCatalogCategoryPicker`, `showCatalogUnitPicker`:
   modal có tìm kiếm/phân trang; trả model tương ứng hoặc null khi đóng.
+- `UnitInputField`: cho phép nhập tên đơn vị trực tiếp hoặc chọn đơn vị trong
+  danh mục. Đơn vị tự nhập được lưu trên bản ghi sở hữu, không tạo Unit dùng
+  chung. Không tự quy đổi số lượng khi đổi đơn vị.
 
 ## Ghép vào app shell — Hoàng
 
@@ -51,8 +57,7 @@ Tại form của Fridge/Shopping/Recipes, có thể gọi:
 ```dart
 final food = await showCatalogFoodPicker(context, groupId: currentGroupId);
 if (!context.mounted || food == null) return;
-// Dùng food.id và food.defaultUnit.id cho request của feature tương ứng.
-// Nếu cần chọn đơn vị khác: await showCatalogUnitPicker(context).
+// Food.defaultUnit có thể là UnitMeasure catalog hoặc nhập riêng.
 ```
 
 Mọi picker cần cùng RepositoryProvider ở phía trên widget gọi. Tên, ID và đơn

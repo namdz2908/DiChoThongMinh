@@ -66,8 +66,13 @@ class GroupCubit extends Cubit<MembershipState> {
     emit(state.copyWith(status: MembershipStatus.loading, clearFeedback: true));
     try {
       final groups = await _repository.getGroups();
+      final preferredGroupId = groupId ?? state.groupId;
       final selectedGroupId =
-          groupId ?? state.groupId ?? (groups.isEmpty ? null : groups.first.id);
+          groups.any((group) => group.id == preferredGroupId)
+          ? preferredGroupId
+          : groups.isEmpty
+          ? null
+          : groups.first.id;
       if (selectedGroupId == null) {
         emit(
           MembershipState(status: MembershipStatus.notMember, groups: groups),
@@ -126,6 +131,16 @@ class GroupCubit extends Cubit<MembershipState> {
     'Xóa thành viên thành công.',
   );
 
+  Future<bool> leaveGroup() => _mutate(
+    () => _repository.leaveGroup(_requiredGroupId()),
+    'Bạn đã rời nhóm thành công.',
+  );
+
+  Future<bool> deleteGroup() => _mutate(
+    () => _repository.deleteGroup(_requiredGroupId()),
+    'Đã xóa nhóm.',
+  );
+
   Future<bool> makeLeader(String username) => _mutate(
     () => _repository.updateRole(
       username,
@@ -136,6 +151,14 @@ class GroupCubit extends Cubit<MembershipState> {
   );
 
   Future<void> switchGroup(String groupId) => load(groupId: groupId);
+
+  String _requiredGroupId() {
+    final groupId = state.groupId;
+    if (groupId == null) {
+      throw StateError('Không thể thao tác khi chưa chọn nhóm');
+    }
+    return groupId;
+  }
 
   Future<bool> _mutate(
     Future<void> Function() action,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../advanced/advanced_cubit.dart';
+import '../advanced/advanced_page.dart';
+import '../advanced/advanced_repository.dart';
 import 'shopping_cubit.dart';
 import 'shopping_detail_page.dart';
 import 'shopping_list_form_page.dart';
@@ -92,12 +95,14 @@ class _ListsScreenState extends State<_ListsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Mua sắm')),
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: () =>
-          _open(ShoppingListFormPage(membership: widget.membership)),
-      icon: const Icon(Icons.add),
-      label: const Text('Tạo danh sách'),
-    ),
+    floatingActionButton: widget.membership.isLeader
+        ? FloatingActionButton.extended(
+            onPressed: () =>
+                _open(ShoppingListFormPage(membership: widget.membership)),
+            icon: const Icon(Icons.add),
+            label: const Text('Tạo danh sách'),
+          )
+        : null,
     body: BlocBuilder<ShoppingListsCubit, ShoppingListsState>(
       builder: (context, state) {
         final loading = state.status == ShoppingStatus.loading;
@@ -108,6 +113,31 @@ class _ListsScreenState extends State<_ListsScreen> {
           failure: state.failure,
           onRefresh: () => context.read<ShoppingListsCubit>().load(),
           children: [
+            if (!widget.membership.isLeader)
+              Card(
+                color: const Color(0xFFE7F1E5),
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.groups_outlined,
+                    color: Color(0xFF176044),
+                  ),
+                  title: const Text(
+                    'Mua sắm cùng gia đình',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    'Thao tác này chỉ hiển thị cho trưởng nhóm.',
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '${data?.total ?? 0} danh sách · Cùng nhau chuẩn bị bữa ăn',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Colors.grey.shade700),
+              ),
+            ),
             OutlinedButton.icon(
               onPressed: () => _open(
                 ShoppingSuggestionsPage(
@@ -184,21 +214,49 @@ class _ListsScreenState extends State<_ListsScreen> {
             ),
             for (final list in data?.items ?? <ShoppingList>[])
               Card(
-                child: ListTile(
-                  title: Text(list.name),
-                  subtitle: Text(
-                    '${shoppingListStatusLabel(list.status)} · ${list.plannedDate}\n${widget.membership.assigneeLabel(list.assignedToUserId)}\n${list.budgetAmount == null ? 'Chưa đặt ngân sách' : '${list.budgetAmount} ${list.currency}'}',
-                  ),
-                  isThreeLine: true,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: loading || state.failure != null
-                      ? null
-                      : () => _open(
-                          ShoppingDetailPage(
-                            id: list.id,
-                            membership: widget.membership,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: const Color(0xFFE7F1E5),
+                        foregroundColor: const Color(0xFF176044),
+                        child: const Icon(Icons.shopping_bag_outlined),
+                      ),
+                      title: Text(list.name),
+                      subtitle: Text(
+                        '${shoppingListStatusLabel(list.status)} · ${list.plannedDate}\n${widget.membership.assigneeLabel(list.assignedToUserId)}\n${list.budgetAmount == null ? 'Chưa đặt ngân sách' : '${list.budgetAmount} ${list.currency}'}',
+                      ),
+                      isThreeLine: true,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: loading || state.failure != null
+                          ? null
+                          : () => _open(
+                              ShoppingDetailPage(
+                                id: list.id,
+                                membership: widget.membership,
+                              ),
+                            ),
+                    ),
+                    if (list.status == ShoppingListStatus.OPEN)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            left: 12,
+                            right: 12,
+                            bottom: 8,
+                          ),
+                          child: TextButton.icon(
+                            onPressed: loading || state.failure != null
+                                ? null
+                                : () => _openBudgetOptimizer(list),
+                            icon: const Icon(Icons.savings_outlined),
+                            label: const Text('Tối ưu theo ngân sách'),
                           ),
                         ),
+                      ),
+                  ],
                 ),
               ),
             ShoppingPagination(
@@ -213,4 +271,19 @@ class _ListsScreenState extends State<_ListsScreen> {
       },
     ),
   );
+
+  void _openBudgetOptimizer(ShoppingList list) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => BlocProvider(
+          create: (_) => AdvancedCubit(routeContext.read<AdvancedRepository>()),
+          child: AdvancedPage(
+            initialTabIndex: 0,
+            shoppingListId: list.id,
+            budgetAmount: list.budgetAmount,
+          ),
+        ),
+      ),
+    );
+  }
 }

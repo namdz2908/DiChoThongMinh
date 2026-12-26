@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../fridge_cubit.dart';
 import '../fridge_models.dart';
 
@@ -112,15 +113,35 @@ class FridgeItemTile extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
     child: ListTile(
-      isThreeLine: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      leading: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: item.expiryStatus == FridgeExpiryStatus.EXPIRED
+              ? const Color(0xFFFFEAD9)
+              : AppColors.leaf,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(
+          Icons.eco_outlined,
+          color: item.expiryStatus == FridgeExpiryStatus.EXPIRED
+              ? AppColors.amberInk
+              : AppColors.forest,
+        ),
+      ),
       title: Text(
         '${item.food.name} · ${item.quantity} ${item.unit.abbreviation}',
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
-        '${expiryLabel(item.expiryStatus)} · ${item.expiryDate ?? 'Không hạn dùng'}\n${item.storageLocation ?? 'Chưa đặt vị trí'}',
+        '${item.storageLocation ?? 'Chưa đặt vị trí'} · ${item.food.category.name}\n${item.expiryDate == null ? expiryLabel(item.expiryStatus) : 'HSD ${item.expiryDate} · ${expiryLabel(item.expiryStatus)}'}',
+        style: const TextStyle(height: 1.55),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      isThreeLine: true,
+      trailing: Icon(Icons.chevron_right, color: AppColors.muted),
       onTap: onTap,
     ),
   );

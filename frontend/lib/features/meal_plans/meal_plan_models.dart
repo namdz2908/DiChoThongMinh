@@ -58,6 +58,7 @@ class MealPlanItemInput {
     this.recipeId,
     this.quantity,
     this.unitId,
+    this.customUnit,
     this.servings,
     this.note,
     required this.sortOrder,
@@ -66,10 +67,11 @@ class MealPlanItemInput {
   final String? recipeId;
   final String? quantity;
   final String? unitId;
+  final String? customUnit;
   final String? servings;
   final String? note;
   final int sortOrder;
-  Map<String, Object> toJson() {
+  Map<String, Object?> toJson() {
     if ((foodId == null) == (recipeId == null) ||
         sortOrder < 0 ||
         (note?.length ?? 0) > 1000) {
@@ -77,14 +79,19 @@ class MealPlanItemInput {
     }
     if (foodId != null) {
       if (foodId!.isEmpty ||
-          unitId == null ||
-          unitId!.isEmpty ||
+          ((unitId == null) == (customUnit == null)) ||
+          (unitId?.trim().isEmpty ?? false) ||
+          (customUnit?.trim().isEmpty ?? false) ||
+          (customUnit?.trim().length ?? 0) > 40 ||
           servings != null) {
         throw const FormatException('Invalid direct food item');
       }
       recipeDecimal(quantity);
     } else {
-      if (recipeId!.isEmpty || quantity != null || unitId != null) {
+      if (recipeId!.isEmpty ||
+          quantity != null ||
+          unitId != null ||
+          customUnit != null) {
         throw const FormatException('Invalid recipe item');
       }
       if (servings != null) recipeDecimal(servings, servings: true);
@@ -94,6 +101,7 @@ class MealPlanItemInput {
       'recipeId': ?recipeId,
       'quantity': ?quantity,
       'unitId': ?unitId,
+      'customUnit': ?customUnit,
       'servings': ?servings,
       'note': ?note,
       'sortOrder': sortOrder,
@@ -105,7 +113,7 @@ class MealPlanItemInput {
 class MealPlanItemDraft {
   const MealPlanItemDraft.food({
     required RecipeFood this.food,
-    required CatalogUnit this.unit,
+    required UnitMeasure this.unit,
     required String this.quantity,
     this.note,
   }) : recipe = null,
@@ -118,7 +126,7 @@ class MealPlanItemDraft {
        unit = null,
        quantity = null;
   final RecipeFood? food;
-  final CatalogUnit? unit;
+  final UnitMeasure? unit;
   final String? quantity;
   final Recipe? recipe;
   final String? servings;
@@ -129,6 +137,7 @@ class MealPlanItemDraft {
     recipeId: recipe?.id,
     quantity: quantity,
     unitId: unit?.id,
+    customUnit: unit?.customUnit,
     servings: servings,
     note: note,
     sortOrder: order,
@@ -158,7 +167,7 @@ class MealPlanItem {
     MealPlanItemDraft draft;
     if (foodId != null) {
       final food = RecipeFood.fromJson(catalogJsonObject(json['food']));
-      final unit = CatalogUnit.fromJson(catalogJsonObject(json['unit']));
+      final unit = UnitMeasure.fromJson(json['unit'], json['customUnit']);
       if (food.id != foodId ||
           unit.id != json['unitId'] ||
           json['recipe'] != null ||
@@ -177,6 +186,7 @@ class MealPlanItem {
           json['food'] != null ||
           json['quantity'] != null ||
           json['unitId'] != null ||
+          json['customUnit'] != null ||
           json['unit'] != null) {
         throw const FormatException('Invalid meal recipe relation');
       }
@@ -206,6 +216,7 @@ bool sameMealItems(List<MealPlanItemDraft> a, List<MealPlanItemDraft> b) {
     if (a[i].food?.id != b[i].food?.id ||
         a[i].recipe?.id != b[i].recipe?.id ||
         a[i].unit?.id != b[i].unit?.id ||
+        a[i].unit?.customUnit != b[i].unit?.customUnit ||
         a[i].note != b[i].note ||
         !sameDecimal(a[i].quantity, b[i].quantity, 3) ||
         !sameDecimal(a[i].servings, b[i].servings, 2)) {

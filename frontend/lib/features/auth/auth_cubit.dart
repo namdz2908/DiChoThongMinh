@@ -94,7 +94,9 @@ class AuthCubit extends Cubit<AuthState> {
         AuthState(
           status: AuthStatus.signedOut,
           message: error.message,
-          verificationEmail: state.verificationEmail,
+          verificationEmail: error.code == 'EMAIL_NOT_VERIFIED'
+              ? email.trim().toLowerCase()
+              : state.verificationEmail,
         ),
       );
     } on FormatException {
@@ -129,11 +131,19 @@ class AuthCubit extends Cubit<AuthState> {
         AuthState(
           status: AuthStatus.signedOut,
           verificationEmail: email.trim().toLowerCase(),
-          message: 'Tài khoản đã được tạo. Hãy nhập mã xác minh trong email.',
+          message: 'Tài khoản đã được tạo. Email xác minh đang được gửi; hãy kiểm tra cả thư mục Spam.',
         ),
       );
     } on ApiException catch (error) {
-      emit(AuthState(status: AuthStatus.signedOut, message: error.message));
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          message: error.message,
+          verificationEmail: error.code == 'VERIFICATION_EMAIL_DELIVERY_FAILED'
+              ? email.trim().toLowerCase()
+              : null,
+        ),
+      );
     } on FormatException {
       emit(
         const AuthState(
@@ -163,6 +173,31 @@ class AuthCubit extends Cubit<AuthState> {
           status: AuthStatus.signedOut,
           message: error.message,
           verificationEmail: email,
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> sendVerificationCode(String email) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    emit(state.copyWith(isSubmitting: true, clearMessage: true));
+    try {
+      await _auth.sendVerificationCode(email: normalizedEmail);
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          verificationEmail: normalizedEmail,
+          message: 'Yêu cầu gửi mã đã được tiếp nhận. Hãy kiểm tra email và thư mục Spam.',
+        ),
+      );
+      return true;
+    } on ApiException catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.signedOut,
+          message: error.message,
+          verificationEmail: state.verificationEmail,
         ),
       );
       return false;

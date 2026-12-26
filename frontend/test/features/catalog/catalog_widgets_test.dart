@@ -7,6 +7,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'catalog_test_support.dart';
 
 void main() {
+  testWidgets('food thumbnail renders its signed image URL', (tester) async {
+    const imageUrl = 'https://example.test/food.jpg';
+    final repository = TestCatalogRepository()
+      ..foodImageUrls['food-1'] = imageUrl;
+    final food = CatalogFood.fromJson({
+      ...foodJson(),
+      'images': [
+        {'id': 'image-1'},
+      ],
+    });
+    await tester.pumpWidget(
+      RepositoryProvider<CatalogRepository>.value(
+        value: repository,
+        child: MaterialApp(
+          home: Scaffold(body: CatalogFoodThumbnail(food: food)),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is NetworkImage &&
+            (widget.image as NetworkImage).url == imageUrl,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unit input accepts a typed label or catalog selection', (
+    tester,
+  ) async {
+    final repository = TestCatalogRepository();
+    UnitMeasure? selected;
+    await tester.pumpWidget(
+      RepositoryProvider<CatalogRepository>.value(
+        value: repository,
+        child: MaterialApp(
+          home: Scaffold(
+            body: UnitInputField(
+              value: null,
+              onChanged: (unit) => selected = unit,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), 'nắm');
+    expect(selected?.customUnit, 'nắm');
+    await tester.tap(find.byTooltip('Chọn từ danh sách'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kilôgam'));
+    await tester.pumpAndSettle();
+    expect(selected?.id, 'unit-1');
+    expect(selected?.customUnit, isNull);
+  });
+
   for (final size in [const Size(320, 568), const Size(1024, 768)]) {
     testWidgets('picker fits $size with keyboard and error state', (
       tester,

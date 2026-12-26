@@ -33,15 +33,17 @@ class ShoppingSuggestion {
   const ShoppingSuggestion({
     required this.foodId,
     required this.foodName,
-    required this.unitId,
     required this.unit,
+    this.unitId,
+    this.customUnit,
     required this.requiredAmount,
     required this.availableUsed,
     required this.missing,
   });
   final String foodId;
   final String foodName;
-  final String unitId;
+  final String? unitId;
+  final String? customUnit;
   final String unit;
   final String requiredAmount;
 
@@ -52,7 +54,8 @@ class ShoppingSuggestion {
       ShoppingSuggestion(
         foodId: recipeString(json, 'foodId'),
         foodName: recipeString(json, 'foodName'),
-        unitId: recipeString(json, 'unitId'),
+        unitId: recipeOptionalString(json['unitId']),
+        customUnit: recipeOptionalString(json['customUnit']),
         unit: recipeString(json, 'unit'),
         requiredAmount: suggestionDecimal(json['required']),
         availableUsed: suggestionDecimal(json['availableUsed']),

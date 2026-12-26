@@ -122,7 +122,7 @@ class FridgeItem {
   });
   final String id;
   final FridgeFood food;
-  final CatalogUnit unit;
+  final UnitMeasure unit;
   final String quantity;
   final FridgeExpiryStatus expiryStatus;
   final String? expiryDate;
@@ -137,7 +137,7 @@ class FridgeItem {
   factory FridgeItem.fromJson(Map<String, dynamic> json) => FridgeItem(
     id: fridgeString(json, 'id'),
     food: FridgeFood.fromJson(catalogJsonObject(json['food'])),
-    unit: CatalogUnit.fromJson(catalogJsonObject(json['unit'])),
+    unit: UnitMeasure.fromJson(json['unit'], json['customUnit']),
     quantity: fridgeDecimal(json, 'quantity'),
     expiryStatus: fridgeEnum(FridgeExpiryStatus.values, json['expiryStatus']),
     expiryDate: fridgeDateOnly(json['expiryDate']),
@@ -168,7 +168,7 @@ class InventoryEvent {
   final String quantityDelta;
   final DateTime occurredAt;
   final FridgeFood? food;
-  final CatalogUnit? unit;
+  final UnitMeasure? unit;
   final String? fridgeItemId;
   final String? actorName;
   final String? note;
@@ -189,7 +189,7 @@ class InventoryEvent {
           : FridgeFood.fromJson(catalogJsonObject(json['food'])),
       unit: lot == null
           ? null
-          : CatalogUnit.fromJson(catalogJsonObject(lot['unit'])),
+          : UnitMeasure.fromJson(lot['unit'], lot['customUnit']),
       fridgeItemId: fridgeOptionalString(json['fridgeItemId']),
       actorName: actor == null ? null : fridgeString(actor, 'fullName'),
       note: fridgeOptionalString(json['note']),
@@ -220,14 +220,14 @@ class FridgeSummary {
     this.nearestExpiryDate,
   });
   final FridgeFood food;
-  final CatalogUnit unit;
+  final UnitMeasure unit;
   final String totalQuantity;
   final int lotCount;
   final FridgeExpiryStatus status;
   final String? nearestExpiryDate;
   factory FridgeSummary.fromJson(Map<String, dynamic> json) => FridgeSummary(
     food: FridgeFood.fromJson(catalogJsonObject(json['food'])),
-    unit: CatalogUnit.fromJson(catalogJsonObject(json['unit'])),
+    unit: UnitMeasure.fromJson(json['unit'], json['customUnit']),
     totalQuantity: fridgeDecimal(json, 'totalQuantity'),
     lotCount: fridgeInt(json['lotCount'], minimum: 0),
     status: fridgeEnum(FridgeExpiryStatus.values, json['expiryStatus']),
@@ -312,6 +312,18 @@ class FridgeQuery {
     sortBy: sortBy,
     sortOrder: sortOrder,
   );
+  FridgeQuery filteringStatus(FridgeExpiryStatus? value) => FridgeQuery(
+    pageSize: pageSize,
+    search: search,
+    foodId: foodId,
+    categoryId: categoryId,
+    storageLocation: storageLocation,
+    status: value,
+    expiringWithinDays: expiringWithinDays,
+    includeEmpty: includeEmpty,
+    sortBy: sortBy,
+    sortOrder: sortOrder,
+  );
   FridgeQuery atPage(int value) => FridgeQuery(
     page: value,
     pageSize: pageSize,
@@ -385,24 +397,28 @@ class CreateFridgeItem {
     required this.foodId,
     required this.unitId,
     required this.quantity,
+    this.customUnit,
     this.expiryDate,
     this.storageLocation,
     this.note,
   });
   final String foodId;
-  final String unitId;
+  final String? unitId;
+  final String? customUnit;
   final String quantity;
   final String? expiryDate;
   final String? storageLocation;
   final String? note;
-  Map<String, Object> toJson() {
+  Map<String, Object?> toJson() {
     validateWriteQuantity(quantity);
+    _validateUnitSelection(unitId, customUnit);
     if (expiryDate != null && !isDateOnly(expiryDate!)) {
       throw const FormatException('Ngày không hợp lệ.');
     }
     return {
       'foodId': foodId,
-      'unitId': unitId,
+      if (unitId != null) 'unitId': unitId,
+      if (customUnit != null) 'customUnit': customUnit,
       'quantity': quantity.trim(),
       'expiryDate': ?expiryDate,
       'storageLocation': ?storageLocation,
@@ -424,11 +440,13 @@ class FridgeChange<T> {
 class UpdateFridgeItem {
   const UpdateFridgeItem({
     this.quantity,
+    this.unit,
     this.expiryDate = const FridgeChange.unchanged(),
     this.storageLocation = const FridgeChange.unchanged(),
     this.note = const FridgeChange.unchanged(),
   });
   final String? quantity;
+  final UnitMeasure? unit;
   final FridgeChange<String> expiryDate;
   final FridgeChange<String> storageLocation;
   final FridgeChange<String> note;
@@ -441,12 +459,21 @@ class UpdateFridgeItem {
     }
     final json = <String, Object?>{
       if (quantity != null) 'quantity': quantity!.trim(),
+      if (unit != null) ...unit!.toRequestFields(),
       if (expiryDate.changed) 'expiryDate': expiryDate.value,
       if (storageLocation.changed) 'storageLocation': storageLocation.value,
       if (note.changed) 'note': note.value,
     };
     if (json.isEmpty) throw const FormatException('Chưa có thay đổi để lưu.');
     return json;
+  }
+}
+
+void _validateUnitSelection(String? unitId, String? customUnit) {
+  if ((unitId == null) == (customUnit == null) ||
+      (unitId != null && unitId.trim().isEmpty) ||
+      (customUnit != null && customUnit.trim().isEmpty)) {
+    throw const FormatException('Chọn hoặc nhập đúng một đơn vị.');
   }
 }
 

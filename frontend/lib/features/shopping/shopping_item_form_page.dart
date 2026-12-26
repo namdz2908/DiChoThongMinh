@@ -44,7 +44,7 @@ class _ItemFormState extends State<_ItemForm> {
   late final TextEditingController _actualPrice;
   late final TextEditingController _note;
   ShoppingFood? _food;
-  CatalogUnit? _unit;
+  UnitMeasure? _unit;
   late ShoppingItemStatus _status;
   String? _message;
   @override
@@ -94,10 +94,8 @@ class _ItemFormState extends State<_ItemForm> {
     });
   }
 
-  Future<void> _pickUnit() async {
-    final unit = await showCatalogUnitPicker(context);
-    if (mounted && unit != null) setState(() => _unit = unit);
-  }
+  bool _sameUnit(UnitMeasure a, UnitMeasure b) =>
+      a.id == b.id && a.customUnit == b.customUnit;
 
   ShoppingChange<String> _decimalDiff(
     String? before,
@@ -115,7 +113,7 @@ class _ItemFormState extends State<_ItemForm> {
     if (!_form.currentState!.validate()) return;
     if (_food == null || _unit == null || !_food!.isActive) {
       setState(
-        () => _message = 'Chọn thực phẩm đang hoạt động và đơn vị từ Catalog.',
+        () => _message = 'Chọn thực phẩm đang hoạt động và nhập đơn vị đo.',
       );
       return;
     }
@@ -133,7 +131,11 @@ class _ItemFormState extends State<_ItemForm> {
     if (widget.item case final ShoppingItem item) {
       final patch = UpdateShoppingItem(
         foodId: _food!.id == item.food.id ? null : _food!.id,
-        unitId: _unit!.id == item.unit.id ? null : _unit!.id,
+        unitId: _sameUnit(_unit!, item.unit) ? null : _unit!.id,
+        customUnit: _sameUnit(_unit!, item.unit)
+            ? const ShoppingChange.unchanged()
+            : ShoppingChange.set(_unit!.customUnit),
+        unitChanged: !_sameUnit(_unit!, item.unit),
         productId: _food!.id != item.food.id && item.productId != null
             ? const ShoppingChange.set(null)
             : const ShoppingChange.unchanged(),
@@ -153,7 +155,7 @@ class _ItemFormState extends State<_ItemForm> {
             : const ShoppingChange.unchanged(),
       );
       if (patch.foodId == null &&
-          patch.unitId == null &&
+          !patch.unitChanged &&
           patch.quantityPlanned == null &&
           !patch.estimatedUnitPrice.changed &&
           !patch.note.changed &&
@@ -180,6 +182,7 @@ class _ItemFormState extends State<_ItemForm> {
         CreateShoppingItem(
           foodId: _food!.id,
           unitId: _unit!.id,
+          customUnit: _unit!.customUnit,
           quantityPlanned: planned,
           estimatedUnitPrice: estimated,
           note: note,
@@ -215,14 +218,10 @@ class _ItemFormState extends State<_ItemForm> {
                     icon: const Icon(Icons.restaurant),
                     label: Text(_food?.name ?? 'Chọn thực phẩm'),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: enabled && _food != null ? _pickUnit : null,
-                    icon: const Icon(Icons.straighten),
-                    label: Text(
-                      _unit == null
-                          ? 'Chọn đơn vị'
-                          : '${_unit!.name} (${_unit!.abbreviation})',
-                    ),
+                  UnitInputField(
+                    value: _unit,
+                    enabled: enabled,
+                    onChanged: (unit) => setState(() => _unit = unit),
                   ),
                   const Text('Đổi đơn vị không tự quy đổi số lượng.'),
                   if (_food?.isActive == false)

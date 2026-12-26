@@ -6,6 +6,7 @@ import 'catalog_models.dart';
 abstract interface class CatalogRepository {
   Future<PageResult<CatalogCategory>> getCategories(CatalogQuery query);
   Future<PageResult<CatalogFood>> getFoods(CatalogQuery query);
+  Future<String?> getPrimaryFoodImageUrl(String foodId);
   Future<PageResult<CatalogUnit>> getUnits(CatalogQuery query);
 }
 
@@ -27,6 +28,38 @@ class ApiCatalogRepository implements CatalogRepository {
         'isActive': 'true',
         if (query.categoryId != null) 'categoryId': query.categoryId!,
       }, CatalogFood.fromJson);
+
+  @override
+  Future<String?> getPrimaryFoodImageUrl(String foodId) async {
+    try {
+      final response = await _api.dio.get<Object?>(
+        'foods/${Uri.encodeComponent(foodId)}/images',
+      );
+      final data = response.data;
+      if (data is! List) {
+        throw const FormatException('Expected food images');
+      }
+      if (data.isEmpty) return null;
+      final images = data.map(catalogJsonObject).toList();
+      final selected = images.firstWhere(
+        (image) => image['isPrimary'] == true,
+        orElse: () => images.first,
+      );
+      final url = selected['url'];
+      if (url is! String) {
+        throw const FormatException('Invalid food image URL');
+      }
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          !uri.hasScheme ||
+          (uri.scheme != 'http' && uri.scheme != 'https')) {
+        throw const FormatException('Invalid food image URL');
+      }
+      return url;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
 
   @override
   Future<PageResult<CatalogUnit>> getUnits(CatalogQuery query) =>

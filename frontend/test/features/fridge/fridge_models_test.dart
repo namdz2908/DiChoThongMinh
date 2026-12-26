@@ -1,4 +1,5 @@
 import 'package:di_cho_thong_minh/features/fridge/fridge.dart';
+import 'package:di_cho_thong_minh/features/catalog/catalog_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fridge_test_support.dart';
@@ -66,6 +67,35 @@ void main() {
       );
     },
   );
+  test('custom units round-trip on fridge lots and requests', () {
+    final item = FridgeItem.fromJson({
+      ...fridgeItemJson(),
+      'unit': null,
+      'customUnit': 'bó',
+    });
+    expect(item.unit.id, isNull);
+    expect(item.unit.abbreviation, 'bó');
+    expect(
+      const CreateFridgeItem(
+        foodId: 'food-1',
+        unitId: null,
+        customUnit: 'bó',
+        quantity: '2',
+      ).toJson(),
+      {'foodId': 'food-1', 'customUnit': 'bó', 'quantity': '2'},
+    );
+    expect(
+      const UpdateFridgeItem(
+        unit: UnitMeasure(
+          id: null,
+          name: 'bó',
+          abbreviation: 'bó',
+          customUnit: 'bó',
+        ),
+      ).toJson(),
+      {'unitId': null, 'customUnit': 'bó'},
+    );
+  });
   test('domain pagination uses pageSize and is immutable', () {
     final page = fridgePage(
       fridgePageJson([fridgeItemJson()], total: 25),

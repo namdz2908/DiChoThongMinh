@@ -43,6 +43,7 @@ class CatalogPage extends StatelessWidget {
                 titleOf: (food) => food.name,
                 subtitleOf: (food) =>
                     '${food.category.name} · ${food.defaultUnit.name} (${food.defaultUnit.abbreviation})',
+                leadingOf: (food) => CatalogFoodThumbnail(food: food),
                 enabled: (food) => food.isActive,
                 filter: _CategoryFilter(groupId: groupId),
               ),

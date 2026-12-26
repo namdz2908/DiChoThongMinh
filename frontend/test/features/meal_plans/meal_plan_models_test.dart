@@ -96,6 +96,22 @@ void main() {
       );
     },
   );
+  test('direct-food meal plan supports a custom unit label', () {
+    expect(
+      const MealPlanItemInput(
+        foodId: 'food-1',
+        customUnit: 'chén',
+        quantity: '2',
+        sortOrder: 0,
+      ).toJson(),
+      {
+        'foodId': 'food-1',
+        'quantity': '2',
+        'customUnit': 'chén',
+        'sortOrder': 0,
+      },
+    );
+  });
   test('recipe request forbids quantity/unit and bounds positive optional servings', () {
     for (final input in [
       const MealPlanItemInput(recipeId: 'r', quantity: '1', sortOrder: 0),

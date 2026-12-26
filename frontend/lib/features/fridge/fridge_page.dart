@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../advanced/advanced_cubit.dart';
+import '../advanced/advanced_page.dart';
+import '../advanced/advanced_repository.dart';
 import 'fridge_cubit.dart';
 import 'fridge_detail_page.dart';
 import 'fridge_history_page.dart';
@@ -93,6 +96,17 @@ class _FridgeScreenState extends State<_FridgeScreen> {
       title: const Text('Tủ lạnh'),
       actions: [
         IconButton(
+          tooltip: 'Quét mã thực phẩm',
+          onPressed: () => _open(
+            BlocProvider(
+              create: (routeContext) =>
+                  AdvancedCubit(routeContext.read<AdvancedRepository>()),
+              child: const AdvancedPage(initialTabIndex: 2),
+            ),
+          ),
+          icon: const Icon(Icons.qr_code_scanner),
+        ),
+        IconButton(
           tooltip: 'Tổng quan tủ lạnh',
           onPressed: () =>
               _open(FridgeOverviewPage(membership: widget.membership)),
@@ -121,12 +135,25 @@ class _FridgeScreenState extends State<_FridgeScreen> {
         final cubit = context.read<FridgeListCubit>();
         final loading = state.status == FridgeStatus.loading;
         final data = state.data;
+        final expiringCount =
+            data?.items
+                .where(
+                  (item) => item.expiryStatus == FridgeExpiryStatus.EXPIRING,
+                )
+                .length ??
+            0;
         return FridgeReadView(
           loading: loading,
           failure: state.failure,
           empty: data?.items.isEmpty ?? true,
           onRefresh: () => cubit.load(),
           children: [
+            Text(
+              '${data?.total ?? 0} thực phẩm · Luôn tươi, ít lãng phí',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Colors.grey.shade700),
+            ),
+            const SizedBox(height: 14),
             TextField(
               controller: _search,
               maxLength: 120,
@@ -152,29 +179,110 @@ class _FridgeScreenState extends State<_FridgeScreen> {
               },
               onSubmitted: _doSearch,
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  _debounce?.cancel();
-                  final query = await showFridgeFilters(
-                    context,
-                    cubit.state.query.searching(_search.text.trim()),
-                    widget.membership.groupId,
-                  );
-                  if (mounted && query != null) await cubit.load(query: query);
-                },
-                icon: const Icon(Icons.filter_list),
-                label: const Text('Bộ lọc và sắp xếp'),
-              ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _ExpiryFilterChip(
+                  label: 'Tất cả',
+                  selected: state.query.status == null,
+                  onSelected: () =>
+                      cubit.load(query: state.query.filteringStatus(null)),
+                ),
+                _ExpiryFilterChip(
+                  label: 'Sắp hết hạn',
+                  selected: state.query.status == FridgeExpiryStatus.EXPIRING,
+                  onSelected: () => cubit.load(
+                    query: state.query.filteringStatus(
+                      FridgeExpiryStatus.EXPIRING,
+                    ),
+                  ),
+                ),
+                _ExpiryFilterChip(
+                  label: 'Còn hạn',
+                  selected: state.query.status == FridgeExpiryStatus.FRESH,
+                  onSelected: () => cubit.load(
+                    query: state.query.filteringStatus(
+                      FridgeExpiryStatus.FRESH,
+                    ),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    _debounce?.cancel();
+                    final query = await showFridgeFilters(
+                      context,
+                      cubit.state.query.searching(_search.text.trim()),
+                      widget.membership.groupId,
+                    );
+                    if (mounted && query != null) {
+                      await cubit.load(query: query);
+                    }
+                  },
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Bộ lọc và sắp xếp'),
+                ),
+              ],
             ),
             if (state.query.status != null)
-              Text('Hạn dùng: ${expiryLabel(state.query.status!)}'),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Hạn dùng: ${expiryLabel(state.query.status!)}'),
+              ),
             if (state.query.storageLocation.isNotEmpty)
               Text('Vị trí: ${state.query.storageLocation}'),
             if (state.query.categoryId != null)
               const Text('Đang lọc theo danh mục'),
             if (state.query.includeEmpty) const Text('Bao gồm lô đã hết'),
+            if (expiringCount > 0 && state.query.status == null)
+              Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF2D9),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.schedule, color: Color(0xFF9C6412)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$expiringCount thực phẩm cần dùng trong 3 ngày tới',
+                        style: const TextStyle(
+                          color: Color(0xFF9C6412),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (data?.items.isNotEmpty == true) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Thực phẩm của bạn',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  Text(
+                    'Hạn dùng gần nhất',
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: Colors.grey.shade700),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
             for (final item in data?.items ?? <FridgeItem>[])
               FridgeItemTile(
                 item: item,
@@ -198,5 +306,24 @@ class _FridgeScreenState extends State<_FridgeScreen> {
         );
       },
     ),
+  );
+}
+
+class _ExpiryFilterChip extends StatelessWidget {
+  const _ExpiryFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onSelected(),
   );
 }
