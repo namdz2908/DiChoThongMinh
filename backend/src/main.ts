@@ -28,6 +28,6 @@ async function bootstrap() {
     { include: [CatalogModule] },
   );
   SwaggerModule.setup('it4788/docs', app, document);
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }
 void bootstrap();
