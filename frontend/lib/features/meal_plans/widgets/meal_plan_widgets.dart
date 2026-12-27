@@ -8,20 +8,39 @@ class MealErrorPanel extends StatelessWidget {
   final MealFailure failure;
   final VoidCallback? onRetry;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    decoration: BoxDecoration(
+      border: Border(
+        left: BorderSide(
+          color: Theme.of(context).colorScheme.error,
+          width: 3,
+        ),
+      ),
+    ),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           failure.message,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
+          ),
         ),
-        if (onRetry != null)
+        if (onRetry != null) ...[
+          const SizedBox(height: 8),
           TextButton.icon(
+            style: TextButton.styleFrom(
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, size: 18),
             label: const Text('Tải lại'),
           ),
+        ],
       ],
     ),
   );

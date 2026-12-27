@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../catalog/catalog.dart';
 import '../../recipes/recipes.dart';
 import '../meal_plan_models.dart';
@@ -115,98 +116,201 @@ class _MealItemDialogState extends State<_MealItemDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: Text(widget.isRecipe ? 'Món từ công thức' : 'Món từ thực phẩm'),
-    content: SizedBox(
-      width: 460,
-      child: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (widget.isRecipe) ...[
-              OutlinedButton(
-                onPressed: _pickRecipe,
-                child: Text(_recipe?.name ?? 'Chọn công thức'),
-              ),
-              if (_recipe != null)
-                Text(
-                  _recipe!.servings == null
-                      ? 'Công thức chưa có khẩu phần gốc; để trống khẩu phần để dùng lượng nguyên liệu gốc.'
-                      : 'Khẩu phần gốc: ${_recipe!.servings}',
-                ),
-              TextFormField(
-                controller: _servings,
-                decoration: const InputDecoration(
-                  labelText: 'Khẩu phần món (tùy chọn)',
-                ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                validator: (value) {
-                  final error = validateRecipeDecimal(value, servings: true);
-                  if (error != null) return error;
-                  if ((value?.trim().isNotEmpty ?? false) &&
-                      _recipe != null &&
-                      _recipe!.servings == null) {
-                    return 'Công thức cần có khẩu phần gốc. Để trống hoặc chọn công thức khác.';
-                  }
-                  return null;
-                },
-              ),
-              const Text(
-                'Để trống để dùng lượng gốc. Nếu nhập khẩu phần, hệ thống tính nguyên liệu khi hoàn tất bữa ăn.',
-              ),
-            ] else ...[
-              OutlinedButton(
-                onPressed: _pickFood,
-                child: Text(_food?.name ?? 'Chọn thực phẩm'),
-              ),
-              UnitInputField(
-                value: _unit,
-                onChanged: (unit) => setState(() => _unit = unit),
-              ),
-              TextFormField(
-                controller: _quantity,
-                decoration: const InputDecoration(labelText: 'Số lượng món'),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                validator: (value) =>
-                    validateRecipeDecimal(value, required: true),
-              ),
-              const Text(
-                'Dùng số lượng theo đơn vị đã chọn; không tự quy đổi.',
-              ),
-            ],
-            TextFormField(
-              controller: _note,
-              decoration: const InputDecoration(labelText: 'Ghi chú món'),
-              maxLength: 1000,
-              minLines: 1,
-              maxLines: 3,
-              validator: (value) => (value?.trim().length ?? 0) > 1000
-                  ? 'Tối đa 1000 ký tự.'
-                  : null,
+  Widget _pickerButton({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onPressed,
+  }) => OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      backgroundColor: selected ? AppColors.leaf : Colors.white,
+      foregroundColor: selected ? AppColors.ink : AppColors.forest,
+      side: BorderSide(
+        color: selected
+            ? AppColors.forest.withValues(alpha: 0.4)
+            : AppColors.forest.withValues(alpha: 0.35),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    ),
+    onPressed: onPressed,
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: AppColors.forest),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: selected ? AppColors.ink : AppColors.forest,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-          ],
+          ),
         ),
+        const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+      ],
+    ),
+  );
+
+  Widget _captionText(String text) => Padding(
+    padding: const EdgeInsets.only(top: 6, left: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.muted,
+        fontSize: 12.5,
+        height: 1.4,
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Hủy'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Xong')),
-    ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      scrollable: true,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            widget.isRecipe ? 'Món từ công thức' : 'Món từ thực phẩm',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            widget.isRecipe
+                ? 'Chọn công thức nấu ăn cho bữa này'
+                : 'Chọn nguyên liệu và lượng cần dùng',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.muted,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.isRecipe) ...[
+                _pickerButton(
+                  icon: Icons.menu_book_outlined,
+                  label: _recipe?.name ?? 'Chọn công thức',
+                  selected: _recipe != null,
+                  onPressed: _pickRecipe,
+                ),
+                if (_recipe != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, left: 4),
+                    child: Text(
+                      _recipe!.servings == null
+                          ? 'Chưa có khẩu phần gốc — để trống để dùng lượng nguyên liệu gốc.'
+                          : 'Khẩu phần gốc: ${_recipe!.servings}',
+                      style: const TextStyle(
+                        color: AppColors.forest,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _servings,
+                  decoration: const InputDecoration(
+                    labelText: 'Khẩu phần món (tùy chọn)',
+                    hintText: 'VD: 2 hoặc 4',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: (value) {
+                    final error = validateRecipeDecimal(value, servings: true);
+                    if (error != null) return error;
+                    if ((value?.trim().isNotEmpty ?? false) &&
+                        _recipe != null &&
+                        _recipe!.servings == null) {
+                      return 'Công thức cần có khẩu phần gốc. Để trống hoặc chọn công thức khác.';
+                    }
+                    return null;
+                  },
+                ),
+                _captionText(
+                  'Để trống để dùng lượng gốc; nhập số khẩu phần để tự tính lại khi hoàn tất.',
+                ),
+              ] else ...[
+                _pickerButton(
+                  icon: Icons.eco_outlined,
+                  label: _food?.name ?? 'Chọn thực phẩm',
+                  selected: _food != null,
+                  onPressed: _pickFood,
+                ),
+                const SizedBox(height: 16),
+                UnitInputField(
+                  value: _unit,
+                  onChanged: (unit) => setState(() => _unit = unit),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _quantity,
+                  decoration: const InputDecoration(
+                    labelText: 'Số lượng món',
+                    hintText: 'VD: 0.5 hoặc 2',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: (value) =>
+                      validateRecipeDecimal(value, required: true),
+                ),
+                _captionText('Tính đúng theo đơn vị đã chọn, không tự quy đổi.'),
+              ],
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _note,
+                decoration: const InputDecoration(
+                  labelText: 'Ghi chú món',
+                  hintText: 'VD: Luộc mềm, ít muối...',
+                ),
+                maxLength: 1000,
+                minLines: 1,
+                maxLines: 3,
+                validator: (value) => (value?.trim().length ?? 0) > 1000
+                    ? 'Tối đa 1000 ký tự.'
+                    : null,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(
+                    color: theme.colorScheme.error,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Xong')),
+      ],
+    );
+  }
 }

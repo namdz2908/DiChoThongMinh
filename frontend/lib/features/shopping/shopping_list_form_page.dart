@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'shopping_cubit.dart';
 import 'shopping_models.dart';
 import 'shopping_repository.dart';
@@ -132,6 +133,8 @@ class _ListFormState extends State<_ListForm> {
     builder: (context, state) {
       final enabled =
           !state.isSubmitting && (widget.list == null || widget.list!.isOpen);
+      final theme = Theme.of(context);
+      const helperStyle = TextStyle(color: AppColors.muted, fontSize: 12.5);
       return PopScope(
         canPop: !state.isSubmitting,
         child: Scaffold(
@@ -142,121 +145,241 @@ class _ListFormState extends State<_ListForm> {
                   : 'Sửa danh sách mua sắm',
             ),
           ),
-          body: Form(
-            key: _form,
+          body: SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.list != null && !widget.list!.isOpen)
-                    const Text('Danh sách đã đóng, không thể chỉnh sửa.'),
-                  TextFormField(
-                    controller: _name,
-                    enabled: enabled,
-                    maxLength: 120,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên danh sách',
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.list != null && !widget.list!.isOpen) ...[
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                left: BorderSide(
+                                  color: AppColors.muted,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                            child: const Text(
+                              'Danh sách đã đóng, không thể chỉnh sửa.',
+                              style: TextStyle(color: AppColors.muted),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.shopping_bag_outlined,
+                              size: 19,
+                              color: AppColors.forest,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Thông tin chung',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: AppColors.ink,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _name,
+                          enabled: enabled,
+                          maxLength: 120,
+                          decoration: const InputDecoration(
+                            labelText: 'Tên danh sách',
+                            hintText: 'VD: Đi chợ cuối tuần',
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
+                              ? 'Nhập tên danh sách.'
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _date,
+                          enabled: enabled,
+                          decoration: InputDecoration(
+                            labelText: 'Ngày dự kiến (YYYY-MM-DD)',
+                            hintText: 'VD: 2026-12-27',
+                            suffixIcon: IconButton(
+                              tooltip: 'Chọn ngày dự kiến',
+                              onPressed: !enabled
+                                  ? null
+                                  : () async {
+                                      final date = await pickShoppingDate(
+                                        context,
+                                        current: _date.text,
+                                      );
+                                      if (mounted && date != null) {
+                                        _date.text = date;
+                                      }
+                                    },
+                              icon: const Icon(Icons.calendar_month),
+                            ),
+                          ),
+                          validator: (value) =>
+                              value != null && shoppingValidDate(value.trim())
+                              ? null
+                              : 'Nhập ngày hợp lệ theo YYYY-MM-DD.',
+                        ),
+                        if (widget.list == null &&
+                            widget.membership.isLeader) ...[
+                          const SizedBox(height: 18),
+                          ShoppingAssigneeField(
+                            membership: widget.membership,
+                            value: _assignee,
+                            enabled: enabled,
+                            onChanged: (value) =>
+                                setState(() => _assignee = value),
+                          ),
+                          if (widget.membership.members.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6, left: 4),
+                              child: Text(
+                                'Chưa có thông tin thành viên. Có thể phân công sau khi nhóm được tải.',
+                                style: helperStyle,
+                              ),
+                            ),
+                        ],
+                        const SizedBox(height: 22),
+                        const Divider(height: 1),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.payments_outlined,
+                              size: 19,
+                              color: AppColors.forest,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Ngân sách & ghi chú',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: AppColors.ink,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _budget,
+                          enabled: enabled,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Ngân sách',
+                            hintText: 'VD: 500000',
+                            helperText:
+                                'Tùy chọn; dùng dấu chấm, tối đa 2 số thập phân.',
+                            helperStyle: helperStyle,
+                            helperMaxLines: 2,
+                          ),
+                          validator: (value) =>
+                              validateShoppingDecimal(value, money: true),
+                        ),
+                        const SizedBox(height: 18),
+                        TextFormField(
+                          controller: _currency,
+                          enabled: enabled,
+                          maxLength: 3,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: const InputDecoration(
+                            labelText: 'Mã tiền tệ',
+                            hintText: 'VND',
+                          ),
+                          validator: (value) =>
+                              RegExp(r'^[A-Z]{3}$')
+                                  .hasMatch(value?.trim().toUpperCase() ?? '')
+                              ? null
+                              : 'Nhập mã gồm 3 chữ cái, ví dụ VND.',
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _note,
+                          enabled: enabled,
+                          maxLength: 2000,
+                          minLines: 2,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            labelText: 'Ghi chú danh sách',
+                            hintText: 'VD: Ưu tiên chọn rau tươi, ít đóng gói...',
+                          ),
+                        ),
+                        if (_message != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                left: BorderSide(
+                                  color: theme.colorScheme.error,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              _message!,
+                              style: TextStyle(
+                                color: theme.colorScheme.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (state.failure != null) ...[
+                          const SizedBox(height: 12),
+                          ShoppingErrorPanel(failure: state.failure!),
+                        ],
+                        if (state.failure?.kind ==
+                            ShoppingFailureKind.conflict) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Quay lại và tải lại danh sách trước khi sửa tiếp.',
+                            style: TextStyle(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(double.infinity, 50),
+                            textStyle: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onPressed:
+                              enabled &&
+                                  state.failure?.kind !=
+                                      ShoppingFailureKind.conflict
+                              ? _submit
+                              : null,
+                          child: Text(
+                            state.isSubmitting
+                                ? 'Đang lưu...'
+                                : 'Lưu danh sách',
+                          ),
+                        ),
+                      ],
                     ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Nhập tên danh sách.'
-                        : null,
                   ),
-                  TextFormField(
-                    controller: _date,
-                    enabled: enabled,
-                    decoration: InputDecoration(
-                      labelText: 'Ngày dự kiến (YYYY-MM-DD)',
-                      suffixIcon: IconButton(
-                        tooltip: 'Chọn ngày dự kiến',
-                        onPressed: !enabled
-                            ? null
-                            : () async {
-                                final date = await pickShoppingDate(
-                                  context,
-                                  current: _date.text,
-                                );
-                                if (mounted && date != null) _date.text = date;
-                              },
-                        icon: const Icon(Icons.calendar_month),
-                      ),
-                    ),
-                    validator: (value) =>
-                        value != null && shoppingValidDate(value.trim())
-                        ? null
-                        : 'Nhập ngày hợp lệ theo YYYY-MM-DD.',
-                  ),
-                  TextFormField(
-                    controller: _budget,
-                    enabled: enabled,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Ngân sách',
-                      helperText:
-                          'Tùy chọn; dùng dấu chấm, tối đa 2 số thập phân.',
-                    ),
-                    validator: (value) =>
-                        validateShoppingDecimal(value, money: true),
-                  ),
-                  TextFormField(
-                    controller: _currency,
-                    enabled: enabled,
-                    maxLength: 3,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(labelText: 'Mã tiền tệ'),
-                    validator: (value) =>
-                        RegExp(r'^[A-Z]{3}$')
-                            .hasMatch(value?.trim().toUpperCase() ?? '')
-                        ? null
-                        : 'Nhập mã gồm 3 chữ cái, ví dụ VND.',
-                  ),
-                  if (widget.list == null && widget.membership.isLeader) ...[
-                    ShoppingAssigneeField(
-                      membership: widget.membership,
-                      value: _assignee,
-                      enabled: enabled,
-                      onChanged: (value) => setState(() => _assignee = value),
-                    ),
-                    if (widget.membership.members.isEmpty)
-                      const Text(
-                        'Chưa có thông tin thành viên. Có thể phân công sau khi nhóm được tải.',
-                      ),
-                  ],
-                  TextFormField(
-                    controller: _note,
-                    enabled: enabled,
-                    maxLength: 2000,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Ghi chú danh sách',
-                    ),
-                  ),
-                  if (_message != null)
-                    Text(
-                      _message!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  if (state.failure != null)
-                    ShoppingErrorPanel(failure: state.failure!),
-                  if (state.failure?.kind == ShoppingFailureKind.conflict)
-                    const Text(
-                      'Quay lại và tải lại danh sách trước khi sửa tiếp.',
-                    ),
-                  FilledButton(
-                    onPressed:
-                        enabled &&
-                            state.failure?.kind != ShoppingFailureKind.conflict
-                        ? _submit
-                        : null,
-                    child: Text(
-                      state.isSubmitting ? 'Đang lưu...' : 'Lưu danh sách',
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

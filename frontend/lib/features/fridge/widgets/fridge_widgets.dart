@@ -92,14 +92,34 @@ class FridgePagination extends StatelessWidget {
     children: [
       IconButton(
         tooltip: 'Trang trước',
+        style: IconButton.styleFrom(shape: const CircleBorder()),
         onPressed: loading || page <= 1 ? null : () => onPage(page - 1),
         icon: const Icon(Icons.chevron_left),
       ),
+      const SizedBox(width: 6),
       Flexible(
-        child: Text('Trang $page${total == null ? '' : ' · $total kết quả'}'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: const ShapeDecoration(
+            color: Colors.white,
+            shape: StadiumBorder(side: BorderSide(color: AppColors.border)),
+          ),
+          child: Text(
+            'Trang $page${total == null ? '' : ' · $total kết quả'}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
+      const SizedBox(width: 6),
       IconButton(
         tooltip: 'Trang sau',
+        style: IconButton.styleFrom(shape: const CircleBorder()),
         onPressed: loading || !hasNext ? null : () => onPage(page + 1),
         icon: const Icon(Icons.chevron_right),
       ),
@@ -141,7 +161,7 @@ class FridgeItemTile extends StatelessWidget {
         style: const TextStyle(height: 1.55),
       ),
       isThreeLine: true,
-      trailing: Icon(Icons.chevron_right, color: AppColors.muted),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
       onTap: onTap,
     ),
   );
@@ -151,15 +171,58 @@ class InventoryEventTile extends StatelessWidget {
   const InventoryEventTile({super.key, required this.event});
   final InventoryEvent event;
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(
-      '${eventLabel(event.type)}${event.food == null ? '' : ' · ${event.food!.name}'}',
-    ),
-    subtitle: Text(
-      '${event.quantityDelta}${event.unit == null ? '' : ' ${event.unit!.abbreviation}'} · ${fridgeDisplayTime(event.occurredAt)}${event.actorName == null ? '' : '\n${event.actorName}'}${event.note == null ? '' : '\n${event.note}'}${event.food != null && event.unit == null ? '\nĐơn vị của lô không còn trong dữ liệu.' : ''}',
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (bg, fg, icon) = switch (event.type) {
+      InventoryEventType.CONSUMED => (
+        AppColors.leaf,
+        AppColors.forest,
+        Icons.restaurant_outlined,
+      ),
+      InventoryEventType.DISCARDED => (
+        AppColors.amber,
+        AppColors.amberInk,
+        Icons.delete_outline_rounded,
+      ),
+      InventoryEventType.EXPIRED => (
+        theme.colorScheme.errorContainer,
+        theme.colorScheme.error,
+        Icons.event_busy_outlined,
+      ),
+      InventoryEventType.ADJUSTED => (
+        AppColors.border.withValues(alpha: 0.7),
+        AppColors.ink,
+        Icons.tune_rounded,
+      ),
+    };
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      leading: CircleAvatar(
+        radius: 20,
+        backgroundColor: bg,
+        foregroundColor: fg,
+        child: Icon(icon, size: 19),
+      ),
+      title: Text(
+        '${eventLabel(event.type)}${event.food == null ? '' : ' · ${event.food!.name}'}',
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          '${event.quantityDelta}${event.unit == null ? '' : ' ${event.unit!.abbreviation}'} · ${fridgeDisplayTime(event.occurredAt)}${event.actorName == null ? '' : '\n${event.actorName}'}${event.note == null ? '' : '\n${event.note}'}${event.food != null && event.unit == null ? '\nĐơn vị của lô không còn trong dữ liệu.' : ''}',
+          style: const TextStyle(
+            color: AppColors.muted,
+            fontSize: 13,
+            height: 1.45,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 String fridgeDisplayTime(DateTime timestamp) {

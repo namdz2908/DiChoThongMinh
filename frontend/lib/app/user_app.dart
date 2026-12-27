@@ -334,7 +334,14 @@ class _MorePage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cá nhân'),
+        title: Text(
+          'Cá nhân',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            color: AppColors.forestDeep,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Đăng xuất',
@@ -551,9 +558,21 @@ class _FeatureCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.ink,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                    subtitle,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
+                  ),
                 ],
               ),
             ),
@@ -585,8 +604,20 @@ class _MenuTile extends StatelessWidget {
       foregroundColor: AppColors.forest,
       child: Icon(icon),
     ),
-    title: Text(title),
-    subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+    title: Text(
+      title,
+      style: const TextStyle(
+        color: AppColors.ink,
+        fontSize: 15.5,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    subtitle: Text(
+      subtitle,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: AppColors.muted),
+    ),
     trailing: const Icon(Icons.chevron_right),
     onTap: onTap,
   );

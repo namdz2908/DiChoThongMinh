@@ -153,19 +153,6 @@ class _DetailScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Tùy chọn lô thực phẩm',
-                            enabled: enabled,
-                            onSelected: (action) {
-                              if (action == 'delete') _remove(context, item);
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Xóa lô thực phẩm'),
-                              ),
-                            ],
-                          ),
                         ],
                       ),
                     ),
@@ -218,11 +205,14 @@ class _DetailScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                  const SizedBox(height: 4),
                   Text(
                     'Thông tin bảo quản',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
+                  const SizedBox(height: 8),
                   Card(
                     child: Column(
                       children: [
@@ -232,89 +222,180 @@ class _DetailScreen extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle: const Text('Số lượng'),
-                          trailing: const Icon(Icons.straighten_outlined),
+                          trailing: const Icon(
+                            Icons.straighten_outlined,
+                            color: AppColors.muted,
+                          ),
                         ),
                         const Divider(indent: 16, endIndent: 16),
                         ListTile(
                           title: Text(
                             item.storageLocation ?? 'Chưa đặt vị trí',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           subtitle: const Text('Vị trí bảo quản'),
-                          trailing: const Icon(Icons.expand_more),
+                          trailing: const Icon(
+                            Icons.place_outlined,
+                            color: AppColors.muted,
+                          ),
                         ),
                         const Divider(indent: 16, endIndent: 16),
                         ListTile(
-                          title: Text(item.expiryDate ?? 'Không có hạn dùng'),
-                          subtitle: Text(
-                            'Hạn dùng · ${expiryLabel(item.expiryStatus)}',
+                          title: Text(
+                            item.expiryDate ?? 'Không có hạn dùng',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                          trailing: const Icon(Icons.expand_more),
+                          subtitle: const Text('Hạn dùng'),
+                          trailing: const Icon(
+                            Icons.calendar_today_outlined,
+                            color: AppColors.muted,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  if (item.note != null) Text('Ghi chú: ${item.note}'),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'Được thêm vào tủ lạnh lúc ${fridgeDisplayTime(item.addedAt)}',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.muted),
-                    ),
-                  ),
-                  if (action.failure != null)
-                    FridgeErrorPanel(failure: action.failure!),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  if (item.note != null) ...[
+                    const SizedBox(height: 4),
+                    _DetailNoteCard(note: item.note!),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: enabled ? () => _edit(context, item) : null,
-                        icon: const Icon(Icons.edit),
-                        label: const Text('Sửa'),
+                      const Icon(
+                        Icons.access_time_rounded,
+                        size: 15,
+                        color: AppColors.muted,
                       ),
-                      FilledButton(
-                        onPressed: enabled && item.hasStock
-                            ? () => _amount(
-                                context,
-                                item,
-                                FridgeAmountAction.consume,
-                              )
-                            : null,
-                        child: const Text('Tiêu thụ'),
-                      ),
-                      OutlinedButton(
-                        onPressed: enabled && item.hasStock
-                            ? () => _amount(
-                                context,
-                                item,
-                                FridgeAmountAction.discard,
-                              )
-                            : null,
-                        child: const Text('Bỏ thực phẩm'),
-                      ),
-                      if (membership.canDelete(item))
-                        TextButton.icon(
-                          onPressed: enabled
-                              ? () => _remove(context, item)
-                              : null,
-                          icon: const Icon(Icons.delete_outline),
-                          label: Text(
-                            action.isSubmitting ? 'Đang xóa...' : 'Xóa lô',
-                          ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Được thêm vào tủ lạnh lúc ${fridgeDisplayTime(item.addedAt)}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.muted),
                         ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Lịch sử gần nhất',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  if (action.failure != null) ...[
+                    const SizedBox(height: 10),
+                    FridgeErrorPanel(failure: action.failure!),
+                  ],
+                  const SizedBox(height: 20),
+                  _DetailActionSection(
+                    canEdit: enabled,
+                    canStockAction: enabled && item.hasStock,
+                    canDelete: membership.canDelete(item),
+                    deleteEnabled: enabled,
+                    deleting: action.isSubmitting,
+                    onEdit: () => _edit(context, item),
+                    onConsume: () =>
+                        _amount(context, item, FridgeAmountAction.consume),
+                    onDiscard: () =>
+                        _amount(context, item, FridgeAmountAction.discard),
+                    onDelete: () => _remove(context, item),
                   ),
+                  const SizedBox(height: 24),
+                  const Divider(height: 1),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.history_rounded,
+                        size: 20,
+                        color: AppColors.forest,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Lịch sử gần nhất',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: AppColors.ink,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: state.data!.recentEvents.isEmpty
+                              ? AppColors.border.withValues(alpha: 0.7)
+                              : AppColors.leaf,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          '${state.data!.recentEvents.length} lượt',
+                          style: TextStyle(
+                            color: state.data!.recentEvents.isEmpty
+                                ? AppColors.muted
+                                : AppColors.forest,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   if (state.data!.recentEvents.isEmpty)
-                    const Text('Chưa có lịch sử cho lô này.'),
-                  for (final event in state.data!.recentEvents)
-                    InventoryEventTile(event: event),
-                  TextButton(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 20,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.leaf,
+                            foregroundColor: AppColors.forest,
+                            child: Icon(Icons.history_rounded, size: 20),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Chưa có lịch sử cho lô này.',
+                              style: TextStyle(
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (var i = 0; i < state.data!.recentEvents.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, indent: 56),
+                          InventoryEventTile(
+                            event: state.data!.recentEvents[i],
+                          ),
+                        ],
+                      ],
+                    ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.forest,
+                      side: const BorderSide(color: AppColors.border),
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     onPressed: () => Navigator.push<void>(
                       context,
                       MaterialPageRoute(
@@ -324,7 +405,8 @@ class _DetailScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: const Text('Xem toàn bộ lịch sử lô'),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: const Text('Xem toàn bộ lịch sử lô'),
                   ),
                 ],
               ],
@@ -334,4 +416,167 @@ class _DetailScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _DetailNoteCard extends StatelessWidget {
+  const _DetailNoteCard({required this.note});
+
+  final String note;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.sticky_note_2_outlined,
+          size: 18,
+          color: AppColors.amberInk,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Ghi chú',
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                note,
+                style: const TextStyle(color: AppColors.ink, height: 1.45),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _DetailActionSection extends StatelessWidget {
+  const _DetailActionSection({
+    required this.canEdit,
+    required this.canStockAction,
+    required this.canDelete,
+    required this.deleteEnabled,
+    required this.deleting,
+    required this.onEdit,
+    required this.onConsume,
+    required this.onDiscard,
+    required this.onDelete,
+  });
+
+  final bool canEdit;
+  final bool canStockAction;
+  final bool canDelete;
+  final bool deleteEnabled;
+  final bool deleting;
+  final VoidCallback onEdit;
+  final VoidCallback onConsume;
+  final VoidCallback onDiscard;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    const shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 14);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            shape: shape,
+            padding: padding,
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          onPressed: canStockAction ? onConsume : null,
+          icon: const Icon(Icons.restaurant_outlined, size: 19),
+          label: const Text('Tiêu thụ'),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.forest,
+                  side: const BorderSide(color: AppColors.border),
+                  shape: shape,
+                  padding: padding,
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: canEdit ? onEdit : null,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text(
+                  'Sửa',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.amber.withValues(alpha: 0.45),
+                  foregroundColor: AppColors.amberInk,
+                  side: BorderSide(
+                    color: AppColors.amberInk.withValues(alpha: 0.3),
+                  ),
+                  shape: shape,
+                  padding: padding,
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: canStockAction ? onDiscard : null,
+                icon: const Icon(
+                  Icons.remove_circle_outline_rounded,
+                  size: 18,
+                ),
+                label: const Text(
+                  'Bỏ thực phẩm',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (canDelete) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: error,
+              backgroundColor: error.withValues(alpha: 0.05),
+              side: BorderSide(color: error.withValues(alpha: 0.35)),
+              shape: shape,
+              padding: padding,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            onPressed: deleteEnabled ? onDelete : null,
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: Text(deleting ? 'Đang xóa...' : 'Xóa lô'),
+          ),
+        ],
+      ],
+    );
+  }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'recipe_cubit.dart';
 import 'recipe_instructions.dart';
 import 'recipe_models.dart';
@@ -180,6 +181,7 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
         ),
       );
     }
+    final theme = Theme.of(context);
     return BlocBuilder<RecipeActionsCubit, RecipeActionState>(
       bloc: _actions,
       builder: (context, state) {
@@ -194,7 +196,7 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
             ),
             body: SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
@@ -203,21 +205,43 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (busy) const LinearProgressIndicator(),
-                          if (state.failure != null)
+                          if (busy) ...[
+                            const LinearProgressIndicator(),
+                            const SizedBox(height: 12),
+                          ],
+                          if (state.failure != null) ...[
                             RecipeErrorPanel(failure: state.failure!),
-                          if (_error != null)
-                            Text(
-                              _error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                            const SizedBox(height: 12),
+                          ],
+                          if (_error != null) ...[
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: theme.colorScheme.error,
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                _error!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
+                            const SizedBox(height: 14),
+                          ],
                           if (widget.initial == null &&
-                              widget.access.isSystemAdmin)
-                            DropdownButton<RecipeScope>(
-                              value: _scope,
+                              widget.access.isSystemAdmin) ...[
+                            DropdownButtonFormField<RecipeScope>(
+                              initialValue: _scope,
                               isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Phạm vi công thức',
+                              ),
                               items: RecipeScope.values
                                   .map(
                                     (scope) => DropdownMenuItem(
@@ -227,19 +251,38 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                   )
                                   .toList(),
                               onChanged: busy ? null : _changeScope,
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Text(
-                                'Phạm vi: ${recipeScopeLabel(_scope)}',
+                            ),
+                            const SizedBox(height: 16),
+                          ] else ...[
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: const ShapeDecoration(
+                                  color: AppColors.leaf,
+                                  shape: StadiumBorder(),
+                                ),
+                                child: Text(
+                                  'Phạm vi: ${recipeScopeLabel(_scope)}',
+                                  style: const TextStyle(
+                                    color: AppColors.forest,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
+                            const SizedBox(height: 18),
+                          ],
                           TextFormField(
                             controller: _name,
                             enabled: !busy,
                             decoration: const InputDecoration(
                               labelText: 'Tên công thức',
+                              hintText: 'VD: Cơm trứng cà rốt',
                             ),
                             maxLength: 160,
                             validator: (value) =>
@@ -249,11 +292,13 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                 ? 'Tối đa 160 ký tự.'
                                 : null,
                           ),
+                          const SizedBox(height: 14),
                           TextFormField(
                             controller: _description,
                             enabled: !busy,
                             decoration: const InputDecoration(
                               labelText: 'Mô tả',
+                              hintText: 'Mô tả ngắn về món ăn...',
                             ),
                             maxLength: 4000,
                             minLines: 2,
@@ -262,11 +307,13 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                 ? 'Tối đa 4000 ký tự.'
                                 : null,
                           ),
+                          const SizedBox(height: 14),
                           TextFormField(
                             controller: _servings,
                             enabled: !busy,
                             decoration: const InputDecoration(
                               labelText: 'Số khẩu phần (tùy chọn)',
+                              hintText: 'VD: 2 hoặc 4',
                             ),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
@@ -274,50 +321,156 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                             validator: (value) =>
                                 validateRecipeDecimal(value, servings: true),
                           ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              'Nguyên liệu',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
+                          const SizedBox(height: 24),
+                          const Divider(height: 1),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Nguyên liệu',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: ShapeDecoration(
+                                  color: _ingredients.isEmpty
+                                      ? AppColors.border.withValues(alpha: 0.7)
+                                      : AppColors.leaf,
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(
+                                  '${_ingredients.length} món',
+                                  style: TextStyle(
+                                    color: _ingredients.isEmpty
+                                        ? AppColors.muted
+                                        : AppColors.forest,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (_ingredients.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: Text(
+                                'Chưa có nguyên liệu.',
+                                style: TextStyle(color: AppColors.muted),
                               ),
                             ),
-                          ),
-                          if (_ingredients.isEmpty)
-                            const Text('Chưa có nguyên liệu.'),
                           for (var i = 0; i < _ingredients.length; i++)
                             Card(
                               child: Padding(
-                                padding: const EdgeInsets.all(8),
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  12,
+                                  10,
+                                  6,
+                                ),
                                 child: Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      '${_ingredients[i].food.name} · ${_ingredients[i].quantity} ${_ingredients[i].unit.abbreviation}',
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _ingredients[i].food.name,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  color: AppColors.ink,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.amber,
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${_ingredients[i].quantity} ${_ingredients[i].unit.abbreviation}',
+                                            style: const TextStyle(
+                                              color: AppColors.amberInk,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    if (!_ingredients[i].food.isActive)
-                                      const Text('Thực phẩm đã ngừng sử dụng'),
-                                    if (_ingredients[i].note != null)
-                                      Text(_ingredients[i].note!),
-                                    Wrap(
+                                    if (!_ingredients[i].food.isActive) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Thực phẩm đã ngừng sử dụng',
+                                        style: TextStyle(
+                                          color: theme.colorScheme.error,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                    if (_ingredients[i].note != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _ingredients[i].note!,
+                                        style: const TextStyle(
+                                          color: AppColors.muted,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    const Divider(height: 1),
+                                    Row(
                                       children: [
                                         TextButton(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: AppColors.forest,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                            ),
+                                            textStyle: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                           onPressed: busy
                                               ? null
                                               : () => _ingredient(i),
                                           child: const Text('Sửa nguyên liệu'),
                                         ),
+                                        const Spacer(),
                                         IconButton(
                                           tooltip: 'Đưa lên',
+                                          visualDensity: VisualDensity.compact,
                                           onPressed: busy || i == 0
                                               ? null
                                               : () => _move(i, i - 1),
-                                          icon: const Icon(Icons.arrow_upward),
+                                          icon: const Icon(
+                                            Icons.arrow_upward,
+                                            size: 19,
+                                          ),
                                         ),
                                         IconButton(
                                           tooltip: 'Đưa xuống',
+                                          visualDensity: VisualDensity.compact,
                                           onPressed:
                                               busy ||
                                                   i == _ingredients.length - 1
@@ -325,10 +478,13 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                               : () => _move(i, i + 1),
                                           icon: const Icon(
                                             Icons.arrow_downward,
+                                            size: 19,
                                           ),
                                         ),
                                         IconButton(
                                           tooltip: 'Bỏ nguyên liệu',
+                                          visualDensity: VisualDensity.compact,
+                                          color: theme.colorScheme.error,
                                           onPressed: busy
                                               ? null
                                               : () => setState(
@@ -337,6 +493,7 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                                 ),
                                           icon: const Icon(
                                             Icons.delete_outline,
+                                            size: 19,
                                           ),
                                         ),
                                       ],
@@ -345,17 +502,30 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                 ),
                               ),
                             ),
+                          const SizedBox(height: 6),
                           OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.forest,
+                              side: const BorderSide(color: AppColors.border),
+                              minimumSize: const Size(double.infinity, 46),
+                              textStyle: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                             onPressed: busy ? null : () => _ingredient(),
-                            icon: const Icon(Icons.add),
+                            icon: const Icon(Icons.add, size: 19),
                             label: const Text('Thêm nguyên liệu'),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 24),
+                          const Divider(height: 1),
+                          const SizedBox(height: 20),
                           TextFormField(
                             controller: _instructions,
                             enabled: !busy,
                             decoration: const InputDecoration(
                               labelText: 'Hướng dẫn nấu',
+                              hintText: 'Nhập từng bước chế biến...',
                             ),
                             minLines: 4,
                             maxLines: 12,
@@ -371,21 +541,41 @@ class _RecipeFormPageState extends State<RecipeFormPage> {
                                 ? 'Hướng dẫn quá dài (tối đa 50000 ký tự sau khi lưu).'
                                 : null,
                           ),
-                          const Text(
-                            'Hướng dẫn được hiển thị dạng văn bản. Khi sửa hướng dẫn, định dạng cũ được thay bằng văn bản với xuống dòng.',
-                          ),
-                          if (widget.initial?.instructionsHtml != null)
-                            TextButton(
-                              onPressed: busy
-                                  ? null
-                                  : () => setState(() {
-                                      _instructions.clear();
-                                      _clearInstructions = true;
-                                    }),
-                              child: const Text('Xóa hướng dẫn'),
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8, left: 4),
+                            child: Text(
+                              'Hướng dẫn được hiển thị dạng văn bản. Khi sửa hướng dẫn, định dạng cũ được thay bằng văn bản với xuống dòng.',
+                              style: TextStyle(
+                                color: AppColors.muted,
+                                fontSize: 12.5,
+                                height: 1.4,
+                              ),
                             ),
-                          const SizedBox(height: 16),
+                          ),
+                          if (widget.initial?.instructionsHtml != null) ...[
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: busy
+                                    ? null
+                                    : () => setState(() {
+                                        _instructions.clear();
+                                        _clearInstructions = true;
+                                      }),
+                                child: const Text('Xóa hướng dẫn'),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 20),
                           FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 50),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                             onPressed: busy ? null : _save,
                             child: Text(busy ? 'Đang lưu...' : 'Lưu công thức'),
                           ),

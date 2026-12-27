@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'meal_plan_cubit.dart';
 import 'meal_plan_models.dart';
 import 'meal_plan_repository.dart';
@@ -169,6 +170,7 @@ class _MealPlanFormPageState extends State<MealPlanFormPage> {
         ),
       );
     }
+    final theme = Theme.of(context);
     return BlocBuilder<MealPlanActionsCubit, MealActionState>(
       bloc: _actions,
       builder: (context, state) {
@@ -186,7 +188,7 @@ class _MealPlanFormPageState extends State<MealPlanFormPage> {
             body: SafeArea(
               child: SingleChildScrollView(
                 controller: _scroll,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
@@ -195,28 +197,53 @@ class _MealPlanFormPageState extends State<MealPlanFormPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (busy) const LinearProgressIndicator(),
-                          if (state.failure != null)
+                          if (busy) ...[
+                            const LinearProgressIndicator(),
+                            const SizedBox(height: 16),
+                          ],
+                          if (state.failure != null) ...[
                             MealErrorPanel(failure: state.failure!),
-                          if (state.failure?.requiresReload == true)
+                            const SizedBox(height: 12),
+                          ],
+                          if (state.failure?.requiresReload == true) ...[
                             OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                shape: const StadiumBorder(),
+                              ),
                               onPressed: busy
                                   ? null
                                   : () => Navigator.pop(context),
                               child: const Text('Quay lại để tải dữ liệu mới'),
                             ),
-                          if (_localError != null)
-                            Text(
-                              _localError!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                            const SizedBox(height: 16),
+                          ],
+                          if (_localError != null) ...[
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: theme.colorScheme.error,
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                _localError!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
+                            const SizedBox(height: 16),
+                          ],
                           MealDateField(
                             controller: _date,
                             enabled: !busy,
                             onChanged: () {},
                           ),
+                          const SizedBox(height: 18),
                           DropdownButtonFormField<MealPeriod>(
                             initialValue: _period,
                             isExpanded: true,
@@ -239,11 +266,13 @@ class _MealPlanFormPageState extends State<MealPlanFormPage> {
                                     }
                                   },
                           ),
+                          const SizedBox(height: 18),
                           TextFormField(
                             controller: _note,
                             enabled: !busy,
                             decoration: const InputDecoration(
                               labelText: 'Ghi chú kế hoạch',
+                              hintText: 'VD: Cả nhà ăn sớm, ít dầu mỡ...',
                             ),
                             maxLength: 2000,
                             minLines: 2,
@@ -253,99 +282,193 @@ class _MealPlanFormPageState extends State<MealPlanFormPage> {
                                 ? 'Tối đa 2000 ký tự.'
                                 : null,
                           ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              'Các món',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          if (_items.isEmpty)
-                            const Text('Chưa có món trong kế hoạch.'),
-                          for (var i = 0; i < _items.length; i++)
-                            Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(_items[i].name),
-                                    Text(mealItemAmount(_items[i])),
-                                    if (_items[i].food?.isActive == false)
-                                      const Text('Thực phẩm đã ngừng sử dụng'),
-                                    if (_items[i].note != null)
-                                      Text(_items[i].note!),
-                                    Wrap(
-                                      children: [
-                                        TextButton(
-                                          onPressed: busy
-                                              ? null
-                                              : () => _item(
-                                                  _items[i].recipe != null,
-                                                  i,
-                                                ),
-                                          child: const Text('Sửa món'),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Đưa lên',
-                                          onPressed: busy || i == 0
-                                              ? null
-                                              : () => _move(i, i - 1),
-                                          icon: const Icon(Icons.arrow_upward),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Đưa xuống',
-                                          onPressed:
-                                              busy || i == _items.length - 1
-                                              ? null
-                                              : () => _move(i, i + 1),
-                                          icon: const Icon(
-                                            Icons.arrow_downward,
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Bỏ món',
-                                          onPressed: busy
-                                              ? null
-                                              : () => setState(
-                                                  () => _items.removeAt(i),
-                                                ),
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                          const SizedBox(height: 20),
+                          const Divider(height: 1),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Các món',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                            ),
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: busy ? null : () => _item(false),
-                                icon: const Icon(Icons.add),
-                                label: const Text('Thêm thực phẩm'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: busy ? null : () => _item(true),
-                                icon: const Icon(Icons.menu_book),
-                                label: const Text('Thêm công thức'),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: ShapeDecoration(
+                                  color: _items.isEmpty
+                                      ? AppColors.border.withValues(alpha: 0.6)
+                                      : AppColors.leaf,
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(
+                                  '${_items.length} món',
+                                  style: TextStyle(
+                                    color: _items.isEmpty
+                                        ? AppColors.muted
+                                        : AppColors.forest,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              'Lượng nguyên liệu của món từ công thức được tính theo công thức hiện tại khi hoàn tất bữa ăn.',
+                          const SizedBox(height: 14),
+                          if (_items.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              child: Column(
+                                children: [
+                                  const CircleAvatar(
+                                    radius: 24,
+                                    backgroundColor: AppColors.leaf,
+                                    foregroundColor: AppColors.forest,
+                                    child: Icon(
+                                      Icons.restaurant_outlined,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Chưa có món trong kế hoạch.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.muted,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            Column(
+                              children: [
+                                for (var i = 0; i < _items.length; i++) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  _PlanDraftItemRow(
+                                    item: _items[i],
+                                    busy: busy,
+                                    canMoveUp: i > 0,
+                                    canMoveDown: i < _items.length - 1,
+                                    onEdit: () =>
+                                        _item(_items[i].recipe != null, i),
+                                    onMoveUp: () => _move(i, i - 1),
+                                    onMoveDown: () => _move(i, i + 1),
+                                    onRemove: () =>
+                                        setState(() => _items.removeAt(i)),
+                                  ),
+                                ],
+                              ],
                             ),
+                          const SizedBox(height: 14),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final addFoodButton = OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.forest,
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                onPressed: busy ? null : () => _item(false),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text(
+                                  'Thêm thực phẩm',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                              final addRecipeButton = FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.leaf,
+                                  foregroundColor: AppColors.forestDeep,
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                onPressed: busy ? null : () => _item(true),
+                                icon: const Icon(Icons.menu_book, size: 18),
+                                label: const Text(
+                                  'Thêm công thức',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                              if (constraints.maxWidth < 310) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    addFoodButton,
+                                    const SizedBox(height: 10),
+                                    addRecipeButton,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: addFoodButton),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: addRecipeButton),
+                                ],
+                              );
+                            },
                           ),
+                          const SizedBox(height: 16),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 16,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Lượng nguyên liệu của món từ công thức được tính theo công thức hiện tại khi hoàn tất bữa ăn.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.muted,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
                           FilledButton(
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              minimumSize: const Size(double.infinity, 50),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                             onPressed:
                                 busy || state.failure?.requiresReload == true
                                 ? null
@@ -362,6 +485,145 @@ class _MealPlanFormPageState extends State<MealPlanFormPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _PlanDraftItemRow extends StatelessWidget {
+  const _PlanDraftItemRow({
+    required this.item,
+    required this.busy,
+    required this.canMoveUp,
+    required this.canMoveDown,
+    required this.onEdit,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onRemove,
+  });
+
+  final MealPlanItemDraft item;
+  final bool busy;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final VoidCallback onEdit;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isRecipe = item.recipe != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: AppColors.leaf,
+                foregroundColor: AppColors.forest,
+                child: Icon(
+                  isRecipe ? Icons.menu_book_outlined : Icons.eco_outlined,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      mealItemAmount(item),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (item.food?.isActive == false) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 2,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: theme.colorScheme.errorContainer,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          'Thực phẩm đã ngừng sử dụng',
+                          style: TextStyle(
+                            color: theme.colorScheme.error,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (item.note != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.note!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.ink.withValues(alpha: 0.78),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const SizedBox(width: 44),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.forest,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                onPressed: busy ? null : onEdit,
+                child: const Text('Sửa món'),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Đưa lên',
+                visualDensity: VisualDensity.compact,
+                onPressed: busy || !canMoveUp ? null : onMoveUp,
+                icon: const Icon(Icons.arrow_upward, size: 19),
+              ),
+              IconButton(
+                tooltip: 'Đưa xuống',
+                visualDensity: VisualDensity.compact,
+                onPressed: busy || !canMoveDown ? null : onMoveDown,
+                icon: const Icon(Icons.arrow_downward, size: 19),
+              ),
+              IconButton(
+                tooltip: 'Bỏ món',
+                visualDensity: VisualDensity.compact,
+                color: theme.colorScheme.error,
+                onPressed: busy ? null : onRemove,
+                icon: const Icon(Icons.delete_outline, size: 19),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

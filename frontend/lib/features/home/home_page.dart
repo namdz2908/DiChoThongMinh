@@ -121,34 +121,75 @@ class _HomeContent extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.forestDeep, AppColors.forest],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.forestDeep.withValues(alpha: 0.16),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.eco_rounded,
+                    color: Color(0xFFD5F2CE),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ĐI CHỢ TIỆN LỢI',
-                        style: Theme.of(context).textTheme.labelMedium
+                        'Đi chợ tiện lợi',
+                        style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(
-                              color: AppColors.forest,
+                              color: AppColors.forestDeep,
+                              fontSize: 25,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Bếp gọn, sống xanh.',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              color: AppColors.ink,
-                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              height: 1.12,
                             ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        'Hôm nay bạn muốn nấu gì?',
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.muted),
+                      Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 2,
+                            decoration: BoxDecoration(
+                              color: AppColors.forest.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Bếp gọn, sống xanh.',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: AppColors.forest,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.1,
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -161,7 +202,52 @@ class _HomeContent extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            Material(
+              color: Colors.white,
+              shape: const StadiumBorder(
+                side: BorderSide(color: AppColors.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: needsGroup ? onOpenGroups : onOpenMeals,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 14,
+                        backgroundColor: AppColors.leaf,
+                        foregroundColor: AppColors.forest,
+                        child: Icon(Icons.auto_awesome, size: 15),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Hôm nay bạn muốn nấu gì?',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.ink.withValues(alpha: 0.8),
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 18,
+                        color: AppColors.forest,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             _FridgeHero(
               foodGroups: summary.length,
               expiringCount: expiring.length,
@@ -205,36 +291,30 @@ class _HomeContent extends StatelessWidget {
               ),
             ] else ...[
               const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Dùng sớm, đừng lãng phí',
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onOpenFridge,
-                    child: const Text('Xem tất cả'),
-                  ),
-                ],
+              _ExpiringSection(
+                expiring: expiring,
+                showFreshState:
+                    expiring.isEmpty &&
+                    !loading &&
+                    failure == null &&
+                    !needsGroup,
+                onOpenFridge: onOpenFridge,
               ),
-              if (expiring.isEmpty &&
-                  !loading &&
-                  failure == null &&
-                  !needsGroup)
-                _FreshKitchenCard(onOpenFridge: onOpenFridge),
-              for (final item in expiring.take(3))
-                _ExpiringFoodCard(item: item, onTap: onOpenFridge),
-              const SizedBox(height: 4),
+              const SizedBox(height: 24),
+              Text(
+                'Tiện ích cho bữa ăn',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
               _QuickActionCard(
                 icon: Icons.restaurant_menu_rounded,
                 title: 'Một bữa ngon từ tủ lạnh',
                 subtitle: 'Xem kế hoạch và gợi ý bữa ăn cho gia đình.',
                 onTap: onOpenMeals,
               ),
-              const SizedBox(height: 8),
               _QuickActionCard(
                 icon: Icons.shopping_bag_outlined,
                 title: 'Đi chợ cùng nhau',
@@ -266,63 +346,147 @@ class _FridgeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: AppColors.forestDeep,
-      borderRadius: BorderRadius.circular(22),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.forestDeep, AppColors.forest],
+      ),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.forestDeep.withValues(alpha: 0.18),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+      ],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'TỦ LẠNH CỦA BẠN',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Colors.white70,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 8),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    loading
-                        ? 'Đang cập nhật...'
-                        : foodGroups > 0
-                        ? 'Giữ trọn vị tươi.'
-                        : 'Bắt đầu căn bếp xanh.',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF9CE694),
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(width: 6),
                   Text(
-                    loading ? 'Đang tải tủ lạnh' : '$foodGroups nhóm thực phẩm',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
+                    'TỦ LẠNH CỦA BẠN',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: const Color(0xFFD5EBD0),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
                     ),
-                  ),
-                  Text(
-                    '$expiringCount món nên dùng sớm',
-                    style: const TextStyle(color: Colors.white70),
                   ),
                 ],
               ),
             ),
-            const Icon(
-              Icons.kitchen_outlined,
-              color: Color(0xFFC9E7C4),
-              size: 42,
+            const Spacer(),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.kitchen_outlined,
+                color: Color(0xFFC9E7C4),
+                size: 24,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Text(
+          loading
+              ? 'Đang cập nhật...'
+              : foodGroups > 0
+              ? 'Giữ trọn vị tươi.'
+              : 'Bắt đầu căn bếp xanh.',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (loading)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Text(
+              'Đang tải tủ lạnh...',
+              style: TextStyle(
+                color: Color(0xFFD7ECD3),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: _HeroStatTile(
+                  value: '$foodGroups',
+                  label: 'nhóm thực phẩm',
+                  icon: Icons.inventory_2_outlined,
+                  backgroundColor: Colors.white.withValues(alpha: 0.11),
+                  borderColor: Colors.white.withValues(alpha: 0.15),
+                  valueColor: Colors.white,
+                  labelColor: const Color(0xFFD7ECD3),
+                  iconColor: const Color(0xFFBFE3B9),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _HeroStatTile(
+                  value: '$expiringCount',
+                  label: 'món nên dùng sớm',
+                  icon: expiringCount > 0
+                      ? Icons.schedule_rounded
+                      : Icons.check_circle_outline_rounded,
+                  backgroundColor: expiringCount > 0
+                      ? const Color(0xFFFFC857).withValues(alpha: 0.18)
+                      : Colors.white.withValues(alpha: 0.08),
+                  borderColor: expiringCount > 0
+                      ? const Color(0xFFFFD68A).withValues(alpha: 0.45)
+                      : Colors.white.withValues(alpha: 0.12),
+                  valueColor: expiringCount > 0
+                      ? const Color(0xFFFFE09E)
+                      : const Color(0xFFC9E7C4),
+                  labelColor: expiringCount > 0
+                      ? const Color(0xFFFFF1D0)
+                      : Colors.white70,
+                  iconColor: expiringCount > 0
+                      ? const Color(0xFFFFD68A)
+                      : const Color(0xFFA8DCA0),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
@@ -330,12 +494,149 @@ class _FridgeHero extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
               foregroundColor: AppColors.forestDeep,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
             ),
             onPressed: onOpenFridge,
             icon: const Icon(Icons.kitchen_outlined),
             label: const Text('Xem tủ lạnh'),
           ),
         ),
+      ],
+    ),
+  );
+}
+
+class _HeroStatTile extends StatelessWidget {
+  const _HeroStatTile({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.valueColor,
+    required this.labelColor,
+    required this.iconColor,
+  });
+
+  final String value;
+  final String label;
+  final IconData icon;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color valueColor;
+  final Color labelColor;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: borderColor),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                color: valueColor,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+            const Spacer(),
+            Icon(icon, size: 17, color: iconColor),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: labelColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ExpiringSection extends StatelessWidget {
+  const _ExpiringSection({
+    required this.expiring,
+    required this.showFreshState,
+    required this.onOpenFridge,
+  });
+
+  final List<FridgeItem> expiring;
+  final bool showFreshState;
+  final VoidCallback onOpenFridge;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: AppColors.amber,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(
+                Icons.hourglass_bottom_rounded,
+                size: 16,
+                color: AppColors.amberInk,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Dùng sớm, đừng lãng phí',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: onOpenFridge,
+              child: const Text('Xem tất cả'),
+            ),
+          ],
+        ),
+        if (showFreshState) ...[
+          const SizedBox(height: 12),
+          _FreshKitchenCard(onOpenFridge: onOpenFridge),
+        ] else if (expiring.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (var i = 0; i < expiring.take(3).length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _ExpiringFoodCard(item: expiring[i], onTap: onOpenFridge),
+          ],
+        ],
       ],
     ),
   );
@@ -395,28 +696,75 @@ class _ExpiringFoodCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      leading: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.leaf,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(Icons.eco_outlined, color: AppColors.forest),
-      ),
-      title: Text(
-        item.food.name,
-        style: const TextStyle(fontWeight: FontWeight.w700),
-      ),
-      subtitle: Text(
-        '${item.quantity} ${item.unit.abbreviation} · ${item.storageLocation ?? 'Chưa đặt vị trí'}\n${item.expiryDate == null ? expiryLabel(item.expiryStatus) : 'HSD ${item.expiryDate} · ${expiryLabel(item.expiryStatus)}'}',
-      ),
-      isThreeLine: true,
-      trailing: const Icon(Icons.chevron_right),
+  Widget build(BuildContext context) => Material(
+    color: AppColors.canvas,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.leaf,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.eco_outlined, color: AppColors.forest),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.food.name,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${item.quantity} ${item.unit.abbreviation} · ${item.storageLocation ?? 'Chưa đặt vị trí'}',
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.amber,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      item.expiryDate == null
+                          ? expiryLabel(item.expiryStatus)
+                          : 'HSD ${item.expiryDate} · ${expiryLabel(item.expiryStatus)}',
+                      style: const TextStyle(
+                        color: AppColors.amberInk,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right, color: AppColors.muted),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -427,15 +775,17 @@ class _FreshKitchenCard extends StatelessWidget {
   final VoidCallback onOpenFridge;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => Material(
     color: AppColors.leaf,
+    borderRadius: BorderRadius.circular(14),
     child: ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       leading: const Icon(Icons.eco_outlined, color: AppColors.forest),
       title: const Text(
-        'Một bữa ngon từ tủ lạnh',
+        'Tủ lạnh đang rất tươi',
         style: TextStyle(fontWeight: FontWeight.w700),
       ),
-      subtitle: const Text('Kiểm tra đồ sẵn có trước khi đi chợ.'),
+      subtitle: const Text('Hiện chưa có thực phẩm nào sắp hết hạn.'),
       trailing: const Icon(Icons.chevron_right),
       onTap: onOpenFridge,
     ),
@@ -458,14 +808,24 @@ class _QuickActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       leading: CircleAvatar(
         backgroundColor: AppColors.leaf,
         foregroundColor: AppColors.forest,
         child: Icon(icon),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(color: AppColors.muted),
+      ),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
       onTap: onTap,
     ),
   );

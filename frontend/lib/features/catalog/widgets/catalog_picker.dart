@@ -182,7 +182,8 @@ class _UnitInputFieldState extends State<UnitInputField> {
     maxLength: 40,
     decoration: InputDecoration(
       labelText: widget.label,
-      helperText: 'Chọn từ danh sách hoặc nhập đơn vị riêng.',
+      helperText: 'Chọn sẵn hoặc tự nhập',
+      helperMaxLines: 2,
       suffixIcon: IconButton(
         tooltip: 'Chọn từ danh sách',
         onPressed: widget.enabled ? _pickCatalogUnit : null,

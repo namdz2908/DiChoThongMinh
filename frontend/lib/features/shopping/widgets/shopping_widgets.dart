@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../shopping_cubit.dart';
 import '../shopping_models.dart';
 
@@ -8,20 +9,36 @@ class ShoppingErrorPanel extends StatelessWidget {
   final ShoppingFailure failure;
   final VoidCallback? onRetry;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    decoration: BoxDecoration(
+      border: Border(
+        left: BorderSide(color: Theme.of(context).colorScheme.error, width: 3),
+      ),
+    ),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           failure.message,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
+          ),
         ),
-        if (onRetry != null)
+        if (onRetry != null) ...[
+          const SizedBox(height: 8),
           TextButton.icon(
+            style: TextButton.styleFrom(
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, size: 18),
             label: const Text('Tải lại'),
           ),
+        ],
       ],
     ),
   );
@@ -44,29 +61,60 @@ class ShoppingReadView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RefreshIndicator(
     onRefresh: onRefresh,
-    child: ListView(
-      padding: const EdgeInsets.all(16),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
       physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        if (loading) const LinearProgressIndicator(),
-        if (failure != null)
-          ShoppingErrorPanel(failure: failure!, onRetry: onRefresh),
-        ...children,
-        if (empty && !loading && failure == null)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Chưa có danh sách phù hợp.',
-              textAlign: TextAlign.center,
-            ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (loading) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
+              if (failure != null) ...[
+                ShoppingErrorPanel(failure: failure!, onRetry: onRefresh),
+                const SizedBox(height: 12),
+              ],
+              ...children,
+              if (empty && !loading && failure == null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 36),
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: AppColors.leaf,
+                        foregroundColor: AppColors.forest,
+                        child: Icon(Icons.shopping_bag_outlined, size: 26),
+                      ),
+                      SizedBox(height: 14),
+                      Text(
+                        'Chưa có danh sách phù hợp.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (empty && loading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Đang tải mua sắm...',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                ),
+            ],
           ),
-        if (empty && loading)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Đang tải mua sắm...', textAlign: TextAlign.center),
-          ),
-        const SizedBox(height: 80),
-      ],
+        ),
+      ),
     ),
   );
 }
@@ -91,14 +139,34 @@ class ShoppingPagination extends StatelessWidget {
     children: [
       IconButton(
         tooltip: 'Trang trước',
+        style: IconButton.styleFrom(shape: const CircleBorder()),
         onPressed: loading || page <= 1 ? null : () => onPage(page - 1),
         icon: const Icon(Icons.chevron_left),
       ),
+      const SizedBox(width: 6),
       Flexible(
-        child: Text('Trang $page${total == null ? '' : ' · $total danh sách'}'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: const ShapeDecoration(
+            color: Colors.white,
+            shape: StadiumBorder(side: BorderSide(color: AppColors.border)),
+          ),
+          child: Text(
+            'Trang $page${total == null ? '' : ' · $total danh sách'}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
+      const SizedBox(width: 6),
       IconButton(
         tooltip: 'Trang sau',
+        style: IconButton.styleFrom(shape: const CircleBorder()),
         onPressed: loading || !hasNext ? null : () => onPage(page + 1),
         icon: const Icon(Icons.chevron_right),
       ),

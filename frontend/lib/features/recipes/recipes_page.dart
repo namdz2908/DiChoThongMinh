@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'recipe_cubit.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_form_page.dart';
@@ -117,12 +118,6 @@ class _RecipesScreenState extends State<_RecipesScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                'Món ngon bắt đầu từ căn bếp của bạn',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: Colors.grey.shade700),
-              ),
-              const SizedBox(height: 12),
               TextField(
                 controller: _search,
                 maxLength: 160,
@@ -170,19 +165,45 @@ class _RecipesScreenState extends State<_RecipesScreen> {
                   padding: EdgeInsets.all(24),
                   child: Text('Chưa có công thức phù hợp.'),
                 ),
+              const SizedBox(height: 12),
               for (final recipe in page?.items ?? <Recipe>[])
                 Card(
                   child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFE7F1E5),
-                      foregroundColor: const Color(0xFF176044),
-                      child: const Icon(Icons.restaurant_menu_outlined),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
                     ),
-                    title: Text(recipe.name),
+                    leading: const CircleAvatar(
+                      radius: 23,
+                      backgroundColor: AppColors.leaf,
+                      foregroundColor: AppColors.forest,
+                      child: Icon(Icons.restaurant_menu_outlined),
+                    ),
+                    title: Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        recipe.name,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: AppColors.forestDeep,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              height: 1.25,
+                            ),
+                      ),
+                    ),
                     subtitle: Text(
                       '${recipeScopeLabel(recipe.scope)} · ${recipe.ingredients.length} nguyên liệu${recipe.servings == null ? '' : ' · ${recipe.servings} khẩu phần'}',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      color: AppColors.muted,
+                    ),
                     onTap: () => _open(
                       RecipeDetailPage(id: recipe.id, access: widget.access),
                     ),

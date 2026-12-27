@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../advanced/advanced_cubit.dart';
 import '../advanced/advanced_page.dart';
 import '../advanced/advanced_repository.dart';
@@ -25,7 +26,16 @@ class FridgePage extends StatelessWidget {
     final member = membership;
     if (member == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Tủ lạnh')),
+        appBar: AppBar(
+          title: Text(
+            'Tủ lạnh',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: AppColors.forestDeep,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+            ),
+          ),
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -93,7 +103,14 @@ class _FridgeScreenState extends State<_FridgeScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Tủ lạnh'),
+      title: Text(
+        'Tủ lạnh',
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          color: AppColors.forestDeep,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
+        ),
+      ),
       actions: [
         IconButton(
           tooltip: 'Quét mã thực phẩm',
@@ -148,12 +165,6 @@ class _FridgeScreenState extends State<_FridgeScreen> {
           empty: data?.items.isEmpty ?? true,
           onRefresh: () => cubit.load(),
           children: [
-            Text(
-              '${data?.total ?? 0} thực phẩm · Luôn tươi, ít lãng phí',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: Colors.grey.shade700),
-            ),
-            const SizedBox(height: 14),
             TextField(
               controller: _search,
               maxLength: 120,
