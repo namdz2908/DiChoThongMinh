@@ -1,3 +1,28 @@
+class AdvancedOption {
+  const AdvancedOption({
+    required this.id,
+    required this.code,
+    required this.name,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+
+  factory AdvancedOption.fromJson(Map<String, dynamic> json) => AdvancedOption(
+    id: json['id'] as String,
+    code: json['code'] as String,
+    name: (json['displayName'] as String),
+  );
+}
+
+class AdvancedShoppingListOption {
+  const AdvancedShoppingListOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
 class BudgetPreview {
   const BudgetPreview({
     required this.budget,

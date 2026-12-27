@@ -197,11 +197,10 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Tối ưu theo ngân sách'));
     expect(find.text('Tính năng thông minh'), findsOneWidget);
-    expect(find.text('Mã danh sách mua sắm'), findsOneWidget);
+    expect(find.text('Danh sách mua sắm'), findsOneWidget);
     expect(find.text('Ngân sách bạn có (VND)'), findsOneWidget);
-    expect(find.text('list-1'), findsOneWidget);
     expect(find.text('100000.25'), findsOneWidget);
-    expect(find.text('Mã chế độ ăn'), findsNothing);
+    expect(find.text('Chế độ ăn'), findsNothing);
   });
   testWidgets('metadata edit clears budget/note and preserves items', (
     tester,

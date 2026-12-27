@@ -4,7 +4,7 @@ import 'token_storage.dart';
 
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://localhost:3000/it4788/',
+  defaultValue: 'https://smartgrocery-be.onrender.com/it4788/',
 );
 
 enum ApiFailureType {

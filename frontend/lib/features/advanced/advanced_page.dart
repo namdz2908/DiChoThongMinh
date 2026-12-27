@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'advanced_cubit.dart';
+import 'advanced_models.dart';
+import 'advanced_repository.dart';
 
 class AdvancedPage extends StatelessWidget {
   const AdvancedPage({
@@ -57,16 +59,40 @@ class _BudgetTab extends StatefulWidget {
 }
 
 class _BudgetTabState extends State<_BudgetTab> {
-  late final _listController = TextEditingController(
-    text: widget.shoppingListId ?? '',
-  );
+  String? _selectedListId;
+  List<AdvancedShoppingListOption> _lists = const [];
+  bool _loaded = false;
   late final _budgetController = TextEditingController(
     text: widget.budgetAmount ?? '',
   );
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    _selectedListId = widget.shoppingListId;
+    context
+        .read<AdvancedRepository>()
+        .getSelectableShoppingLists()
+        .then((lists) {
+          if (!mounted) return;
+          setState(() {
+            _lists = lists;
+            if (_selectedListId != null &&
+                lists.any((list) => list.id == _selectedListId)) {
+              return;
+            }
+            _selectedListId = lists.isEmpty ? null : lists.first.id;
+          });
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _lists = const []);
+        });
+  }
+
+  @override
   void dispose() {
-    _listController.dispose();
     _budgetController.dispose();
     super.dispose();
   }
@@ -84,13 +110,16 @@ class _BudgetTabState extends State<_BudgetTab> {
           description: 'Xem trước những mặt hàng trong danh sách có thể mua trong ngân sách. Kết quả không tự thay đổi danh sách.',
         ),
         const SizedBox(height: 12),
-        TextField(
-          controller: _listController,
-          decoration: const InputDecoration(
-            labelText: 'Mã danh sách mua sắm',
-            helperText: 'Mở từ một danh sách để tự điền mã.',
-          ),
-          onChanged: (_) => setState(() {}),
+        DropdownButtonFormField<String>(
+          initialValue: _selectedListId,
+          decoration: const InputDecoration(labelText: 'Danh sách mua sắm'),
+          items: _lists
+              .map(
+                (list) =>
+                    DropdownMenuItem(value: list.id, child: Text(list.name)),
+              )
+              .toList(),
+          onChanged: (value) => setState(() => _selectedListId = value),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -106,20 +135,18 @@ class _BudgetTabState extends State<_BudgetTab> {
         FilledButton(
           onPressed: state.isLoading
               ? null
-              : _listController.text.trim().isEmpty ||
-                    _budgetController.text.trim().isEmpty
+              : _selectedListId == null || _budgetController.text.trim().isEmpty
               ? null
               : () => context.read<AdvancedCubit>().previewBudget(
-                  shoppingListId: _listController.text.trim(),
+                  shoppingListId: _selectedListId!,
                   budgetAmount: _budgetController.text.trim(),
                 ),
           child: const Text('Tính phương án phù hợp'),
         ),
-        if (_listController.text.trim().isEmpty ||
-            _budgetController.text.trim().isEmpty)
+        if (_selectedListId == null || _budgetController.text.trim().isEmpty)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Nhập mã danh sách và ngân sách để xem phương án.'),
+            child: Text('Chọn danh sách và ngân sách để xem phương án.'),
           ),
         if (state.error != null) ...[
           const SizedBox(height: 12),
@@ -195,24 +222,32 @@ class _MealSuggestionTab extends StatefulWidget {
 
 class _MealSuggestionTabState extends State<_MealSuggestionTab> {
   final _servingsController = TextEditingController();
-  final _tagController = TextEditingController();
-  final _allergenController = TextEditingController();
+  List<AdvancedOption> _dietaryTags = const [];
+  List<AdvancedOption> _allergens = const [];
+  final Set<String> _selectedTagIds = {};
+  final Set<String> _selectedAllergenIds = {};
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    final repository = context.read<AdvancedRepository>();
+    Future.wait([repository.getDietaryTags(), repository.getAllergens()])
+        .then((values) {
+          if (!mounted) return;
+          setState(() {
+            _dietaryTags = values[0];
+            _allergens = values[1];
+          });
+        });
+  }
 
   @override
   void dispose() {
     _servingsController.dispose();
-    _tagController.dispose();
-    _allergenController.dispose();
     super.dispose();
-  }
-
-  List<String>? _ids(TextEditingController controller) {
-    final value = controller.text
-        .split(',')
-        .map((item) => item.trim())
-        .where((item) => item.isNotEmpty)
-        .toList();
-    return value.isEmpty ? null : value;
   }
 
   @override
@@ -236,20 +271,48 @@ class _MealSuggestionTabState extends State<_MealSuggestionTab> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _tagController,
-              decoration: const InputDecoration(
-                labelText: 'Mã chế độ ăn',
-                hintText: 'UUID, nhiều mã cách nhau bằng dấu phẩy',
-              ),
+            const Text('Chế độ ăn'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _dietaryTags
+                  .map(
+                    (option) => FilterChip(
+                      label: Text(option.name),
+                      selected: _selectedTagIds.contains(option.id),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _selectedTagIds.add(option.id);
+                        } else {
+                          _selectedTagIds.remove(option.id);
+                        }
+                      }),
+                    ),
+                  )
+                  .toList(),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _allergenController,
-              decoration: const InputDecoration(
-                labelText: 'Mã dị ứng cần tránh',
-                hintText: 'UUID, nhiều mã cách nhau bằng dấu phẩy',
-              ),
+            const Text('Dị ứng cần tránh'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _allergens
+                  .map(
+                    (option) => FilterChip(
+                      label: Text(option.name),
+                      selected: _selectedAllergenIds.contains(option.id),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _selectedAllergenIds.add(option.id);
+                        } else {
+                          _selectedAllergenIds.remove(option.id);
+                        }
+                      }),
+                    ),
+                  )
+                  .toList(),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -257,8 +320,12 @@ class _MealSuggestionTabState extends State<_MealSuggestionTab> {
                   ? null
                   : () => context.read<AdvancedCubit>().previewMeals(
                       servings: _servingsController.text,
-                      dietaryTagIds: _ids(_tagController),
-                      allergenIds: _ids(_allergenController),
+                      dietaryTagIds: _selectedTagIds.isEmpty
+                          ? null
+                          : _selectedTagIds.toList(),
+                      allergenIds: _selectedAllergenIds.isEmpty
+                          ? null
+                          : _selectedAllergenIds.toList(),
                     ),
               child: const Text('Tìm món phù hợp'),
             ),

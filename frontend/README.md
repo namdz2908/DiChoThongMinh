@@ -14,6 +14,10 @@ flutter pub get
 flutter run -d web-server --web-port 5173 --dart-define=API_BASE_URL=http://localhost:3000/it4788/
 ```
 
+If `API_BASE_URL` is omitted, the frontend uses the deployed Render backend
+at `https://smartgrocery-be.onrender.com/it4788/`. Pass `--dart-define` to
+override it for local or another deployed backend.
+
 The backend must allow `http://localhost:5173` in its CORS configuration.
 Mở `http://localhost:5173/` cho app người dùng. Mở route `/admin` cho
 Admin console và đăng nhập bằng tài khoản System Admin đang hoạt động,
@@ -32,10 +36,9 @@ Do not put credentials, tokens, or private environment values in
 
 ## Build Android APKs that can reach the backend
 
-Android builds include the Internet permission. The default API URL
-(`http://localhost:3000/it4788/`) is only suitable when the client and backend
-share the same host; on a phone, `localhost` refers to the phone itself. For an
-installed APK, build with the backend's reachable HTTPS URL:
+Android builds include the Internet permission. When `API_BASE_URL` is omitted,
+the frontend uses the deployed Render backend. For a different backend, build
+with its reachable HTTPS URL:
 
 ```powershell
 flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com/it4788/
