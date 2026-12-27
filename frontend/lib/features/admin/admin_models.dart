@@ -9,6 +9,7 @@ class AdminUser {
     required this.isSystemAdmin,
     this.username,
     this.emailVerifiedAt,
+    this.groupRoles = const [],
   });
 
   final String id;
@@ -18,6 +19,7 @@ class AdminUser {
   final bool isActive;
   final bool isSystemAdmin;
   final String? emailVerifiedAt;
+  final List<String> groupRoles;
 
   factory AdminUser.fromJson(Map<String, dynamic> json) => AdminUser(
     id: _string(json, 'id'),
@@ -27,6 +29,11 @@ class AdminUser {
     isActive: _bool(json, 'isActive'),
     isSystemAdmin: _bool(json, 'isSystemAdmin'),
     emailVerifiedAt: json['emailVerifiedAt'] as String?,
+    groupRoles: json['groupRoles'] is List
+        ? (json['groupRoles'] as List).whereType<String>().toList(
+            growable: false,
+          )
+        : const [],
   );
 }
 

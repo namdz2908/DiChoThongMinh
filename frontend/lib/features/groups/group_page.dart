@@ -100,6 +100,15 @@ class _GroupDetails extends StatelessWidget {
     child: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: () => _showCreateGroupDialog(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Tạo nhóm mới'),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (state.groups.length > 1)
           Card(
             child: Padding(
@@ -292,6 +301,39 @@ class _Failure extends StatelessWidget {
       ],
     ),
   );
+}
+
+Future<void> _showCreateGroupDialog(BuildContext context) async {
+  final nameController = TextEditingController();
+  final name = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Tạo nhóm mới'),
+      content: TextField(
+        controller: nameController,
+        autofocus: true,
+        maxLength: 100,
+        decoration: const InputDecoration(labelText: 'Tên nhóm'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final name = nameController.text.trim();
+            if (name.isNotEmpty) Navigator.pop(dialogContext, name);
+          },
+          child: const Text('Tạo'),
+        ),
+      ],
+    ),
+  );
+  nameController.dispose();
+  if (name != null && context.mounted) {
+    await context.read<GroupCubit>().create(name);
+  }
 }
 
 Future<String?> _askUsername(BuildContext context, String title) async {

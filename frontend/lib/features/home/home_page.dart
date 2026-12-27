@@ -118,7 +118,7 @@ class _HomeContent extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 680),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -326,8 +326,9 @@ class _HomeContent extends StatelessWidget {
         ),
       ),
     );
-    if (onRefresh == null) return content;
-    return RefreshIndicator(onRefresh: onRefresh!, child: content);
+    final safeContent = SafeArea(top: true, bottom: false, child: content);
+    if (onRefresh == null) return safeContent;
+    return RefreshIndicator(onRefresh: onRefresh!, child: safeContent);
   }
 }
 
@@ -821,10 +822,7 @@ class _QuickActionCard extends StatelessWidget {
           fontWeight: FontWeight.w700,
         ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(color: AppColors.muted),
-      ),
+      subtitle: Text(subtitle, style: const TextStyle(color: AppColors.muted)),
       trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
       onTap: onTap,
     ),

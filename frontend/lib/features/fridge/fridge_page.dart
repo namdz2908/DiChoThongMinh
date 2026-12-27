@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../advanced/advanced_cubit.dart';
 import '../advanced/advanced_page.dart';
 import '../advanced/advanced_repository.dart';
+import '../groups/group_cubit.dart';
 import 'fridge_cubit.dart';
 import 'fridge_detail_page.dart';
 import 'fridge_history_page.dart';
@@ -165,6 +166,60 @@ class _FridgeScreenState extends State<_FridgeScreen> {
           empty: data?.items.isEmpty ?? true,
           onRefresh: () => cubit.load(),
           children: [
+            BlocBuilder<GroupCubit, MembershipState>(
+              builder: (context, groupState) {
+                final membershipGroups = <String, String>{
+                  for (final group in groupState.groups) group.id: group.name,
+                };
+                if (membershipGroups.length < 2) {
+                  return const SizedBox.shrink();
+                }
+                final selectedGroupId =
+                    membershipGroups.containsKey(groupState.groupId)
+                    ? groupState.groupId
+                    : null;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.groups_outlined),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: selectedGroupId,
+                              hint: const Text('Chọn tủ lạnh của nhóm'),
+                              items: membershipGroups.entries
+                                  .map(
+                                    (group) => DropdownMenuItem(
+                                      value: group.key,
+                                      child: Text('Tủ lạnh · ${group.value}'),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (groupId) {
+                                if (groupId != null &&
+                                    groupId != groupState.groupId) {
+                                  context.read<GroupCubit>().switchGroup(
+                                    groupId,
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
             TextField(
               controller: _search,
               maxLength: 120,

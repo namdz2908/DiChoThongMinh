@@ -1,7 +1,11 @@
 import 'package:di_cho_thong_minh/core/api_client.dart';
+import 'package:di_cho_thong_minh/core/token_storage.dart';
 import 'package:di_cho_thong_minh/features/catalog/catalog.dart';
 import 'package:di_cho_thong_minh/features/fridge/fridge.dart';
 import 'package:di_cho_thong_minh/features/fridge/widgets/fridge_amount_dialog.dart';
+import 'package:di_cho_thong_minh/features/groups/group_cubit.dart';
+import 'package:di_cho_thong_minh/features/groups/group_models.dart';
+import 'package:di_cho_thong_minh/features/groups/group_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,20 +24,55 @@ Widget _app(
       create: (_) => TestCatalogRepository(),
     ),
   ],
-  child: MaterialApp(
-    home: route
-        ? Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => Navigator.push<Object?>(
-                  context,
-                  MaterialPageRoute(builder: (_) => page),
-                ),
-                child: const Text('Mở'),
+  child: Builder(
+    builder: (context) {
+      final groupRepository = GroupRepository(
+        ApiClient(tokenStorage: const TokenStorage()),
+      );
+      final groupCubit =
+          GroupCubit(groupRepository, currentUserId: testMembership.userId)
+            ..emit(
+              const MembershipState(
+                status: MembershipStatus.success,
+                groupId: 'group-1',
+                groupName: 'Gia đình kiểm thử',
+                currentUserRole: GroupRole.member,
+                groups: [
+                  FamilyGroupSummary(
+                    id: 'group-1',
+                    name: 'Gia đình kiểm thử',
+                    role: GroupRole.member,
+                  ),
+                  FamilyGroupSummary(
+                    id: 'group-2',
+                    name: 'Nhóm phòng trọ',
+                    role: GroupRole.leader,
+                  ),
+                ],
               ),
-            ),
-          )
-        : page,
+            );
+      return RepositoryProvider<GroupRepository>.value(
+        value: groupRepository,
+        child: BlocProvider<GroupCubit>.value(
+          value: groupCubit,
+          child: MaterialApp(
+            home: route
+                ? Scaffold(
+                    body: Builder(
+                      builder: (context) => TextButton(
+                        onPressed: () => Navigator.push<Object?>(
+                          context,
+                          MaterialPageRoute(builder: (_) => page),
+                        ),
+                        child: const Text('Mở'),
+                      ),
+                    ),
+                  )
+                : page,
+          ),
+        ),
+      );
+    },
   ),
 );
 Finder _field(String label) => find.ancestor(

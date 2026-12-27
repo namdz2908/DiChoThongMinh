@@ -62,6 +62,20 @@ void main() {
 
     await cubit.close();
   });
+
+  testWidgets('group details offer creating a new named group', (tester) async {
+    final cubit = _FixedGroupCubit(GroupRole.member);
+    await tester.pumpWidget(_page(cubit));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tạo nhóm mới'), findsOneWidget);
+
+    await tester.tap(find.text('Tạo nhóm mới'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tên nhóm'), findsOneWidget);
+
+    await cubit.close();
+  });
 }
 
 Widget _page(GroupCubit cubit) => BlocProvider<GroupCubit>.value(

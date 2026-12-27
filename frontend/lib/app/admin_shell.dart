@@ -1126,12 +1126,18 @@ class _UsersTable extends StatelessWidget {
                     ),
                   ),
                   DataCell(
-                    TextButton(
-                      onPressed: () => context
-                          .read<AdminCubit>()
-                          .updateUserStatus(user, !user.isActive),
-                      child: Text(user.isActive ? 'Vô hiệu hóa' : 'Kích hoạt'),
-                    ),
+                    user.groupRoles.any(
+                          (role) => role == 'MEMBER' || role == 'LEADER',
+                        )
+                        ? const SizedBox.shrink()
+                        : TextButton(
+                            onPressed: () => context
+                                .read<AdminCubit>()
+                                .updateUserStatus(user, !user.isActive),
+                            child: Text(
+                              user.isActive ? 'Vô hiệu hóa' : 'Kích hoạt',
+                            ),
+                          ),
                   ),
                 ],
               ),
