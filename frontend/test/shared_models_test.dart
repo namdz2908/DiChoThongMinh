@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:di_cho_thong_minh/core/page_result.dart';
+import 'package:di_cho_thong_minh/features/advanced/advanced_models.dart';
 import 'package:di_cho_thong_minh/features/groups/group_models.dart';
 import 'package:di_cho_thong_minh/features/users/user_models.dart';
 
@@ -74,5 +75,35 @@ void main() {
 
   test('rejects unknown group roles', () {
     expect(() => GroupRole.fromJson('OWNER'), throwsFormatException);
+  });
+
+  test('localizes advanced dietary and allergen options by code', () {
+    const options = {
+      'low_carb': 'Ít tinh bột',
+      'balanced': 'Cân bằng',
+      'high_protein': 'Giàu protein',
+      'vegan': 'Thuần chay',
+      'peanut': 'Đậu phộng',
+      'gluten': 'Gluten',
+      'dairy': 'Sữa',
+      'egg': 'Trứng',
+    };
+
+    for (final entry in options.entries) {
+      final option = AdvancedOption(
+        id: 'option-id',
+        code: entry.key,
+        name: 'Tên bị lỗi',
+      );
+
+      expect(option.localizedName, entry.value);
+    }
+
+    const unknown = AdvancedOption(
+      id: 'other-id',
+      code: 'unknown',
+      name: 'Tên API',
+    );
+    expect(unknown.localizedName, 'Tên API');
   });
 }

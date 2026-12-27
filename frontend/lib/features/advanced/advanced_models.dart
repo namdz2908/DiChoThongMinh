@@ -9,6 +9,18 @@ class AdvancedOption {
   final String code;
   final String name;
 
+  String get localizedName => switch (code.toLowerCase()) {
+    'low_carb' || 'low-carb' => 'Ít tinh bột',
+    'balanced' => 'Cân bằng',
+    'high_protein' || 'high-protein' => 'Giàu protein',
+    'vegan' => 'Thuần chay',
+    'peanut' => 'Đậu phộng',
+    'gluten' => 'Gluten',
+    'dairy' || 'milk' => 'Sữa',
+    'egg' || 'eggs' => 'Trứng',
+    _ => name,
+  };
+
   factory AdvancedOption.fromJson(Map<String, dynamic> json) => AdvancedOption(
     id: json['id'] as String,
     code: json['code'] as String,

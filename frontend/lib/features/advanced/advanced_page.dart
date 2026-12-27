@@ -279,7 +279,7 @@ class _MealSuggestionTabState extends State<_MealSuggestionTab> {
               children: _dietaryTags
                   .map(
                     (option) => FilterChip(
-                      label: Text(option.name),
+                      label: Text(option.localizedName),
                       selected: _selectedTagIds.contains(option.id),
                       onSelected: (selected) => setState(() {
                         if (selected) {
@@ -301,7 +301,7 @@ class _MealSuggestionTabState extends State<_MealSuggestionTab> {
               children: _allergens
                   .map(
                     (option) => FilterChip(
-                      label: Text(option.name),
+                      label: Text(option.localizedName),
                       selected: _selectedAllergenIds.contains(option.id),
                       onSelected: (selected) => setState(() {
                         if (selected) {
