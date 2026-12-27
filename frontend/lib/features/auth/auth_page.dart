@@ -42,7 +42,6 @@ class _AuthPageState extends State<AuthPage> {
   final _name = TextEditingController();
   final _code = TextEditingController();
   bool _registering = false;
-  bool _requestingVerification = false;
   bool _obscurePassword = true;
 
   @override
@@ -62,13 +61,8 @@ class _AuthPageState extends State<AuthPage> {
         _code.clear();
         setState(() {
           _registering = false;
-          _requestingVerification = false;
         });
       }
-      return;
-    }
-    if (_requestingVerification) {
-      await context.read<AuthCubit>().sendVerificationCode(_email.text);
       return;
     }
     if (_registering) {
@@ -104,7 +98,6 @@ class _AuthPageState extends State<AuthPage> {
   Widget build(BuildContext context) => BlocBuilder<AuthCubit, AuthState>(
     builder: (context, state) {
       final verifying = state.verificationEmail != null;
-      final requestingVerification = _requestingVerification && !verifying;
       return Scaffold(
         body: Center(
           child: SingleChildScrollView(
@@ -128,8 +121,6 @@ class _AuthPageState extends State<AuthPage> {
                         Text(
                           verifying
                               ? 'Xác minh email'
-                              : requestingVerification
-                              ? 'Kích hoạt tài khoản'
                               : _registering
                               ? 'Tạo tài khoản'
                               : 'Chào mừng trở lại',
@@ -141,8 +132,6 @@ class _AuthPageState extends State<AuthPage> {
                         Text(
                           verifying
                               ? 'Nhập mã trong email gửi tới ${state.verificationEmail}, hoặc chọn gửi lại nếu chưa nhận được.'
-                              : requestingVerification
-                              ? 'Nhập email đã đăng ký để nhận mã kích hoạt.'
                               : widget.adminContext
                               ? 'Đăng nhập để truy cập trang quản trị'
                               : 'Đi chợ thông minh cùng gia đình',
@@ -168,8 +157,6 @@ class _AuthPageState extends State<AuthPage> {
                                 ? null
                                 : 'Mã xác minh phải gồm 6 chữ số',
                           )
-                        else if (requestingVerification)
-                          _emailField()
                         else ...[
                           if (_registering) ...[
                             TextFormField(
@@ -240,8 +227,6 @@ class _AuthPageState extends State<AuthPage> {
                               : Text(
                                   verifying
                                       ? 'Xác minh'
-                                      : requestingVerification
-                                      ? 'Gửi mã kích hoạt'
                                       : _registering
                                       ? 'Đăng ký'
                                       : 'Đăng nhập',
@@ -263,28 +248,18 @@ class _AuthPageState extends State<AuthPage> {
                             child: const Text('Gửi lại mã xác minh'),
                           ),
                         ],
-                        if (!widget.adminContext &&
-                            !verifying &&
-                            !_registering &&
-                            !requestingVerification)
-                          TextButton(
-                            onPressed: () =>
-                                setState(() => _requestingVerification = true),
-                            child: const Text('Chưa nhận được mã kích hoạt?'),
-                          ),
                         if (!widget.adminContext || verifying) ...[
                           const SizedBox(height: 10),
                           TextButton(
                             onPressed: state.isSubmitting
                                 ? null
                                 : () {
-                                    if (verifying || requestingVerification) {
+                                    if (verifying) {
                                       context
                                           .read<AuthCubit>()
                                           .cancelVerification();
                                       setState(() {
                                         _registering = false;
-                                        _requestingVerification = false;
                                       });
                                     } else {
                                       setState(
@@ -294,8 +269,6 @@ class _AuthPageState extends State<AuthPage> {
                                   },
                             child: Text(
                               verifying
-                                  ? 'Quay lại đăng nhập'
-                                  : requestingVerification
                                   ? 'Quay lại đăng nhập'
                                   : _registering
                                   ? 'Đã có tài khoản? Đăng nhập'

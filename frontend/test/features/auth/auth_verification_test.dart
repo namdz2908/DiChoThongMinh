@@ -1,10 +1,7 @@
 import 'package:di_cho_thong_minh/core/api_client.dart';
 import 'package:di_cho_thong_minh/core/token_storage.dart';
 import 'package:di_cho_thong_minh/features/auth/auth_cubit.dart';
-import 'package:di_cho_thong_minh/features/auth/auth_page.dart';
 import 'package:di_cho_thong_minh/features/auth/auth_repository.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -44,25 +41,6 @@ void main() {
       cubit.state.message,
       'Yêu cầu gửi mã đã được tiếp nhận. Hãy kiểm tra email và thư mục Spam.',
     );
-    await cubit.close();
-  });
-
-  testWidgets('shows an activation entry point from the login screen', (
-    tester,
-  ) async {
-    final cubit = AuthCubit(_AuthRepository());
-    await tester.pumpWidget(
-      MaterialApp(
-        home: BlocProvider.value(value: cubit, child: const AuthPage()),
-      ),
-    );
-
-    await tester.tap(find.text('Chưa nhận được mã kích hoạt?'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Kích hoạt tài khoản'), findsOneWidget);
-    expect(find.text('Gửi mã kích hoạt'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
     await cubit.close();
   });
 }
