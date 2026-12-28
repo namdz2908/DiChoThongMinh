@@ -7,7 +7,7 @@ import 'package:di_cho_thong_minh/features/fridge/fridge.dart';
 import 'package:di_cho_thong_minh/features/groups/group_cubit.dart';
 import 'package:di_cho_thong_minh/features/groups/group_models.dart';
 import 'package:di_cho_thong_minh/features/groups/group_repository.dart';
-import 'package:di_cho_thong_minh/features/notifications/notification_repository.dart';
+import 'package:di_cho_thong_minh/features/notifications/notifications.dart';
 import 'package:di_cho_thong_minh/features/recipes/recipe_repository.dart';
 import 'package:di_cho_thong_minh/features/users/user_cubit.dart';
 import 'package:di_cho_thong_minh/features/users/user_models.dart';
@@ -27,13 +27,14 @@ void main() {
     final storage = const TokenStorage();
     final api = ApiClient(tokenStorage: storage);
     final groupRepository = GroupRepository(api);
+    final notificationRepository = TestNotificationsRepository();
     final repositories = [
       RepositoryProvider<FridgeRepository>.value(value: TestFridgeRepository()),
       RepositoryProvider<RecipesRepository>.value(
         value: TestRecipesRepository(),
       ),
       RepositoryProvider<NotificationsRepository>.value(
-        value: TestNotificationsRepository(),
+        value: notificationRepository,
       ),
     ];
     final authCubit = _ReadyAuthCubit(
@@ -73,6 +74,9 @@ void main() {
               BlocProvider<AuthCubit>.value(value: authCubit),
               BlocProvider<GroupCubit>.value(value: groupCubit),
               BlocProvider<UserCubit>.value(value: userCubit),
+              BlocProvider(
+                create: (_) => NotificationsInboxCubit(notificationRepository),
+              ),
             ],
             child: const MaterialApp(home: UserShell()),
           ),

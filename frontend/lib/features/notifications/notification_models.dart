@@ -30,6 +30,7 @@ class NotificationRecord {
     required this.body,
     required this.status,
     required this.sentAt,
+    required this.readAt,
     required this.createdAt,
   });
   final String id;
@@ -41,14 +42,30 @@ class NotificationRecord {
   final String body;
   final NotificationDeliveryStatus status;
   final DateTime? sentAt;
+  final DateTime? readAt;
   final DateTime createdAt;
+  bool get isRead => readAt != null;
+
+  NotificationRecord copyWith({DateTime? readAt}) => NotificationRecord(
+    id: id,
+    groupId: groupId,
+    notificationType: notificationType,
+    title: title,
+    body: body,
+    status: status,
+    sentAt: sentAt,
+    readAt: readAt ?? this.readAt,
+    createdAt: createdAt,
+  );
+
   factory NotificationRecord.fromJson(Map<String, dynamic> json) {
     final status = NotificationDeliveryStatus.values
         .where((value) => value.name == json['status'])
         .firstOrNull;
     if (status == null ||
         !json.containsKey('groupId') ||
-        !json.containsKey('sentAt')) {
+        !json.containsKey('sentAt') ||
+        !json.containsKey('readAt')) {
       throw const FormatException('Invalid notification record');
     }
     final group = json['groupId'];
@@ -65,6 +82,9 @@ class NotificationRecord {
       sentAt: json['sentAt'] == null
           ? null
           : notificationTimestamp(json['sentAt']),
+      readAt: json['readAt'] == null
+          ? null
+          : notificationTimestamp(json['readAt']),
       createdAt: notificationTimestamp(json['createdAt']),
     );
   }

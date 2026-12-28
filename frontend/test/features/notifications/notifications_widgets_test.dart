@@ -34,7 +34,9 @@ Future<void> _host(
   WidgetTester tester,
   TestNotificationsRepository repo, {
   String? userId = 'user-1',
-  NotificationQuery query = const NotificationQuery(),
+  NotificationQuery query = const NotificationQuery(
+    status: NotificationDeliveryStatus.SENT,
+  ),
   VoidCallback? onOpenLogin,
 }) async {
   await tester.pumpWidget(
@@ -62,20 +64,19 @@ void main() {
       expect(opened, isTrue);
     },
   );
-  testWidgets(
-    'signed-in user needs no group and sees delivery states rather than read states',
-    (tester) async {
-      final repo = TestNotificationsRepository();
-      await _host(tester, repo);
-      expect(repo.queries, hasLength(1));
-      expect(find.text('Thực phẩm sắp hết hạn'), findsOneWidget);
-      expect(find.text('Đã gửi'), findsOneWidget);
-      expect(find.text('Đã đọc'), findsNothing);
-      expect(find.text('Chưa đọc'), findsNothing);
-      expect(find.textContaining('Đánh dấu'), findsNothing);
-      expect(find.text('Gửi thử'), findsNothing);
-    },
-  );
+  testWidgets('signed-in user sees received notifications with unread state', (
+    tester,
+  ) async {
+    final repo = TestNotificationsRepository();
+    await _host(tester, repo);
+    expect(repo.queries, hasLength(1));
+    expect(repo.queries.single.status, NotificationDeliveryStatus.SENT);
+    expect(find.text('Thông báo đã nhận'), findsOneWidget);
+    expect(find.text('Thực phẩm sắp hết hạn'), findsOneWidget);
+    expect(find.text('Đã gửi'), findsNWidgets(2));
+    expect(find.byIcon(Icons.circle), findsOneWidget);
+    expect(find.text('Gửi thử'), findsNothing);
+  });
   testWidgets(
     'delivery/custom type filters apply explicitly and preserve exact type case',
     (tester) async {
@@ -112,7 +113,11 @@ void main() {
         ),
       );
       await _tap(tester, find.text('Bỏ bộ lọc'));
-      expect(repo.queries.last.toQuery(), {'page': 1, 'pageSize': 20});
+      expect(repo.queries.last.toQuery(), {
+        'page': 1,
+        'pageSize': 20,
+        'status': 'SENT',
+      });
       expect(
         tester
             .widget<TextField>(
@@ -131,7 +136,7 @@ void main() {
               find.byType(DropdownButton<NotificationDeliveryStatus>),
             )
             .value,
-        isNull,
+        NotificationDeliveryStatus.SENT,
       );
     },
   );
@@ -185,7 +190,7 @@ void main() {
     },
   );
   testWidgets(
-    'opening full content is a snapshot and performs no detail/read-receipt request',
+    'opening a received notification marks it read before showing full content',
     (tester) async {
       const body =
           '<script>alert(1)</script><img src="https://invalid.example/a">\nNội dung đầy đủ.';
@@ -208,8 +213,10 @@ void main() {
         findsOneWidget,
       );
       await _tap(tester, find.text('Đóng'));
-      expect(repo.queries, hasLength(1));
+      expect(repo.queries, hasLength(2));
       expect(repo.records.single.status, NotificationDeliveryStatus.SENT);
+      expect(repo.records.single.isRead, isTrue);
+      expect(repo.unreadCount, 0);
     },
   );
   testWidgets('empty successful list is explicit and cannot page forward', (

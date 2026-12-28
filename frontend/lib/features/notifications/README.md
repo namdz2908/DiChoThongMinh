@@ -3,27 +3,30 @@
 Triển khai mục 7 trong `frontend-implementation-plan.md` theo quy ước của
 `frontend-guidelines.md`. Contract đối chiếu `notifications.controller.ts`,
 `notifications.service.ts` và `dto/notification.dto.ts` trong Backend.
-Thay đổi giới hạn trong feature/test; không sửa main, app shell, core, Backend
-hoặc dependency manifests.
 
 ## Chức năng và phạm vi
 
-- `NotificationsPage`: lịch sử gửi thông báo của tài khoản đăng nhập, lọc theo
-  trạng thái gửi và mã loại, phân trang, loading/empty/error/retry, kéo tải lại.
-- `PENDING` = Chờ gửi, `SENT` = Đã gửi, `FAILED` = Gửi thất bại. Đây là trạng
-  thái **gửi**, không phải đọc/chưa đọc; không có badge đếm chưa đọc giả lập.
+- `NotificationsPage`: hộp thư các thông báo `SENT` của tài khoản đăng nhập,
+  lọc theo trạng thái gửi và mã loại, phân trang, loading/empty/error/retry,
+  kéo tải lại.
+- `PENDING` = Chờ gửi, `SENT` = Đã gửi, `FAILED` = Gửi thất bại. `readAt`
+  riêng thể hiện đọc/chưa đọc; mở thông báo `SENT` sẽ đánh dấu đã đọc.
+- `NotificationsInboxCubit` lấy unread count và thông báo mới mỗi 30 giây khi
+  app ở foreground. Badge chấm hiện ở nút Thông báo; thông báo mới hiện
+  SnackBar có nút Xem. Đây là popup trong app, không phải notification hệ điều
+  hành và không poll khi app ở background.
 - Các loại thường gặp có nhãn Nhắc hạn thực phẩm và Phân công mua sắm. Có ô
   nhập mã loại để hỗ trợ loại mới; notificationType là chuỗi, không phải enum.
   Giữ nguyên hoa/thường theo DTO, chỉ trim; ô trống nghĩa là bỏ lọc loại.
   Dữ liệu TEST_PUSH đã nhận có thể xem như lịch sử, không có thao tác gửi thử.
 - Bấm một thông báo để xem toàn bộ nội dung đã tải trong hộp thoại cuộn được.
-  Không gọi detail API không tồn tại, không gửi read receipt hay sửa trạng thái.
+  Chỉ gửi read receipt cho record `SENT` của user hiện tại.
   Nội dung hiển thị dạng văn bản/SelectableText, không chạy HTML, mở URL hay
   tải ảnh từ body. Title/body trống có placeholder UI nhưng model giữ payload.
 - Timestamp được kiểm tra ISO có timezone và lịch hợp lệ, chuyển theo múi giờ
   thiết bị để hiển thị giờ/ngày. Không cắt chuỗi thành date-only hoặc suy luận
   sentAt khi API trả null, kể cả nếu status là SENT.
-- Không có POST `/notifications/test`, trigger jobs, mark-as-read, delete,
+- Không gọi POST `/notifications/test`, trigger jobs, delete,
   đăng ký FCM hoặc endpoint Devices trong repository/UI production.
   FCM là phần sau MVP khi nhóm cung cấp Firebase config/platform.
 
@@ -61,13 +64,14 @@ logout/đổi tài khoản để nội dung phiên cũ không còn ở trên Nav
 - Widget → NotificationsCubit → NotificationsRepository → shared ApiClient/Dio.
   Dùng lại `PageResult<T>` và JSON object boundary từ Catalog, cùng mẫu Cubit
   immutable và xử lý race của các feature đã làm; không tạo Dio/auth riêng.
-- Chỉ GET `/notifications` với `page`, `pageSize`, `status?`, `notificationType?`.
+- GET `/notifications` với `page`, `pageSize`, `status?`, `notificationType?`;
+  GET `/notifications/unread-count`; PATCH `/notifications/:id/read`.
   Không gửi userId/groupId/role, không tự suy luận quyền từ token ở feature.
 - Response `{data,meta:{page,pageSize,total}}`, parse về
   `PageResult<NotificationRecord>`. Không dùng meta.limit/totalPages của Catalog.
   Repository kiểm tra page/pageSize phản hồi khớp request.
 - Item gồm id, groupId nullable, notificationType, title, body, status,
-  sentAt nullable, createdAt. API list không cung cấp providerMessageId,
+  sentAt/readAt nullable, createdAt. API list không cung cấp providerMessageId,
   errorMessage, entity target hoặc payload deep link; không đoán lý do gửi lỗi
   hoặc tự chuyển trang mua sắm/tủ lạnh từ nội dung/groupId.
 - Status không nhận diện, trường sai kiểu, timestamp thiếu timezone/lịch sai,
@@ -83,15 +87,15 @@ logout/đổi tài khoản để nội dung phiên cũ không còn ở trên Nav
   validation, 401, 403, 404, 409, server, network, JSON sai và unknown bằng thông
   báo tiếng Việt; không hiện raw message/token/UUID trong lỗi. 401 refresh một
   lần theo client chung; 403 không tự retry. Nút thử lại chỉ đọc danh sách.
-- Thứ tự giữ nguyên Backend (createdAt/id giảm dần), không giả định dữ liệu
-  realtime hoặc có cursor snapshot. Có thể tải lại thủ công để nhận dữ liệu mới.
+- Thứ tự giữ nguyên Backend (createdAt/id giảm dần), không có cursor snapshot.
+  Foreground polling tìm record mới mỗi 30 giây; popup là SnackBar trong app.
 
 ## Kiểm thử và giới hạn
 
-38 test mới tại `test/features/notifications/`: parser/query/date/timezone,
-nullable/unknown types, trạng thái gửi, pagination, shared JWT, GET-only route,
-HTTP/network lỗi, race/dispose, reset tài khoản, draft/applied filters, mở nội
-dung không phát sinh request và layout 320×568 / 1024×768 có bàn phím.
+Test tại `test/features/notifications/`: parser/query/date/timezone,
+nullable/unknown types, pagination, shared JWT, HTTP/network lỗi, race/dispose,
+reset tài khoản, draft/applied filters, read receipt/unread count, inbox polling,
+và layout 320×568 / 1024×768 có bàn phím.
 
 ```powershell
 dart analyze
@@ -101,10 +105,5 @@ flutter build web --release --no-pub
 ```
 
 Repository giả và HTTP adapter chỉ có trong test; không có mock fallback trong
-production. Chưa nghiệm thu với tài khoản/API/DB thật hoặc thiết bị mobile.
-Entry hiện tại vẫn là Admin; chủ app shell cần nối mục Thêm và provider trên.
-
-Kết quả xác minh: formatter 11 file không còn thay đổi, `dart analyze` sạch,
-**296/296 test Flutter và 296/296 test Chrome đạt**, gồm 38 test Thông báo mới.
-Build web release của entry hiện tại thành công; module Thông báo đã được
-biên dịch/chạy trên Web qua Chrome widget tests.
+production. Popup chỉ hoạt động khi app đang mở; frontend chưa đăng ký FCM
+client để hiển thị thông báo hệ điều hành hoặc xử lý khi app chạy nền.

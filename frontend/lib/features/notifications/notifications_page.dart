@@ -12,7 +12,9 @@ class NotificationsPage extends StatelessWidget {
     super.key,
     required this.userId,
     this.onOpenLogin,
-    this.initialQuery = const NotificationQuery(),
+    this.initialQuery = const NotificationQuery(
+      status: NotificationDeliveryStatus.SENT,
+    ),
   });
 
   /// Shared authenticated identity, used to reset UI. Never sent as a query target.
@@ -45,9 +47,7 @@ class NotificationsPage extends StatelessWidget {
                 if (onOpenLogin != null) ...[
                   const SizedBox(height: 16),
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      shape: const StadiumBorder(),
-                    ),
+                    style: FilledButton.styleFrom(shape: const StadiumBorder()),
                     onPressed: onOpenLogin,
                     child: const Text('Đăng nhập'),
                   ),
@@ -103,12 +103,15 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
 
   void _clear() {
     setState(() {
-      _status = null;
+      _status = NotificationDeliveryStatus.SENT;
       _type.clear();
     });
     _form.currentState!.validate();
     _cubit.load(
-      query: NotificationQuery(pageSize: _cubit.state.query.pageSize),
+      query: NotificationQuery(
+        pageSize: _cubit.state.query.pageSize,
+        status: NotificationDeliveryStatus.SENT,
+      ),
     );
   }
 
@@ -171,9 +174,7 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
         ),
       ),
       backgroundColor: selected ? AppColors.forest : Colors.white,
-      side: BorderSide(
-        color: selected ? AppColors.forest : AppColors.border,
-      ),
+      side: BorderSide(color: selected ? AppColors.forest : AppColors.border),
       shape: const StadiumBorder(),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       onPressed: () => setState(() => _type.text = code),
@@ -217,7 +218,7 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Lịch sử gửi thông báo',
+                      'Thông báo đã nhận',
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: AppColors.ink,
                         fontWeight: FontWeight.w800,
@@ -226,7 +227,7 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Theo dõi các nhắc hạn thực phẩm và phân công mua sắm theo bộ lọc bên dưới.',
+                      'Các thông báo gửi tới tài khoản của bạn. Mở một thông báo để đánh dấu đã đọc.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.muted,
                         height: 1.4,
@@ -406,10 +407,7 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                         decoration: const BoxDecoration(
                           border: Border(
-                            left: BorderSide(
-                              color: AppColors.muted,
-                              width: 3,
-                            ),
+                            left: BorderSide(color: AppColors.muted, width: 3),
                           ),
                         ),
                         child: Text(
@@ -462,12 +460,19 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
                     if (items.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       for (var i = 0; i < items.length; i++) ...[
-                        if (i > 0)
-                          const Divider(height: 1, indent: 56),
+                        if (i > 0) const Divider(height: 1, indent: 56),
                         _NotificationFeedItem(
                           notification: items[i],
-                          onTap: () =>
-                              showNotificationContent(context, items[i]),
+                          onTap: () async {
+                            if (!items[i].isRead &&
+                                items[i].status ==
+                                    NotificationDeliveryStatus.SENT) {
+                              await _cubit.markAsRead(items[i].id);
+                            }
+                            if (context.mounted) {
+                              await showNotificationContent(context, items[i]);
+                            }
+                          },
                         ),
                       ],
                     ],
@@ -583,7 +588,7 @@ class _NotificationFeedItem extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
             color: AppColors.ink,
-            fontWeight: FontWeight.w700,
+            fontWeight: notification.isRead ? FontWeight.w600 : FontWeight.w800,
             height: 1.3,
           ),
         ),
@@ -635,13 +640,25 @@ class _NotificationFeedItem extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Tạo lúc: ${formatNotificationTimestamp(notification.createdAt)}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.muted,
-            ),
+            style: theme.textTheme.labelSmall?.copyWith(color: AppColors.muted),
           ),
         ],
       ),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!notification.isRead &&
+              notification.status == NotificationDeliveryStatus.SENT)
+            const Icon(
+              Icons.circle,
+              size: 9,
+              color: AppColors.forest,
+              semanticLabel: 'Chưa đọc',
+            ),
+          const SizedBox(width: 8),
+          const Icon(Icons.chevron_right, color: AppColors.muted),
+        ],
+      ),
       onTap: onTap,
     );
   }

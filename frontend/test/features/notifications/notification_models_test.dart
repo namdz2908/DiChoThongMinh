@@ -5,21 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'notification_test_support.dart';
 
 void main() {
-  test(
-    'nullable group/sentAt are valid and do not imply a read/unread state',
-    () {
-      final item = NotificationRecord.fromJson(notificationJson(sentAt: null));
-      expect(item.groupId, isNull);
-      expect(item.sentAt, isNull);
-      expect(item.status, NotificationDeliveryStatus.SENT);
-      expect(notificationStatusLabel(item.status), 'Đã gửi');
-      expect(
-        NotificationRecord.fromJson(notificationJson(groupId: 'old-group'))
-            .groupId,
-        'old-group',
-      );
-    },
-  );
+  test('nullable group/sentAt are valid and absent readAt means unread', () {
+    final item = NotificationRecord.fromJson(notificationJson(sentAt: null));
+    expect(item.groupId, isNull);
+    expect(item.sentAt, isNull);
+    expect(item.readAt, isNull);
+    expect(item.isRead, isFalse);
+    expect(item.status, NotificationDeliveryStatus.SENT);
+    expect(notificationStatusLabel(item.status), 'Đã gửi');
+    expect(
+      NotificationRecord.fromJson(notificationJson(groupId: 'old-group'))
+          .groupId,
+      'old-group',
+    );
+  });
   test('timestamps preserve absolute instants including timezone offsets', () {
     expect(
       notificationTimestamp('2027-01-01T06:30:00+07:00'),
@@ -92,6 +91,10 @@ void main() {
     );
     expect(
       () => NotificationRecord.fromJson(notificationJson()..remove('groupId')),
+      throwsFormatException,
+    );
+    expect(
+      () => NotificationRecord.fromJson(notificationJson()..remove('readAt')),
       throwsFormatException,
     );
     final item = NotificationRecord.fromJson(

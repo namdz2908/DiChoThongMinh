@@ -9,8 +9,9 @@ Không tạo Dio/TokenStorage riêng; fixture chỉ nằm trong test.
 - `ShoppingPage`: list phân trang, lọc trạng thái và khoảng ngày dự kiến;
   chưa có nhóm thì hiện hướng dẫn, không gọi API.
 - `ShoppingListFormPage`: tạo/sửa tên, ngày dự kiến, ngân sách, currency, ghi
-  chú. Tạo thành công mở chi tiết từ ID server để người dùng thêm mặt hàng.
-  Chỉ Leader được chọn người mua khi tạo.
+  chú. Leader có thể phân công người mua khi tạo hoặc đổi phân công từ form sửa
+  danh sách đang mở. Tạo thành công mở chi tiết từ ID server để người dùng thêm
+  mặt hàng.
 - `ShoppingDetailPage`: danh sách mặt hàng, ngân sách và người mua; thêm/sửa/
   xóa mặt hàng, phân công/gỡ người mua, hoàn tất/lưu trữ/xóa danh sách.
 - `ShoppingItemFormPage`: dùng Catalog food picker và trường đơn vị chọn từ

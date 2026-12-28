@@ -21,6 +21,8 @@ class _Adapter implements HttpClientAdapter {
   Object? body;
   int status = 200;
   bool offline = false;
+  Object unreadCount = 2;
+  Object? notificationBody;
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -28,15 +30,38 @@ class _Adapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    if (options.method != 'GET' ||
-        options.uri.path != '/it4788/notifications') {
-      throw StateError('Unexpected notification route');
-    }
     if (offline) {
       throw DioException.connectionTimeout(
         requestOptions: options,
         timeout: const Duration(seconds: 12),
       );
+    }
+    if (options.method == 'GET' &&
+        options.uri.path == '/it4788/notifications/unread-count') {
+      return ResponseBody.fromString(
+        jsonEncode({'count': unreadCount}),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (options.method == 'PATCH' &&
+        options.uri.path == '/it4788/notifications/notification-1/read') {
+      return ResponseBody.fromString(
+        jsonEncode(
+          notificationBody ??
+              notificationJson(readAt: '2026-12-21T00:00:00.000Z'),
+        ),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (options.method != 'GET' ||
+        options.uri.path != '/it4788/notifications') {
+      throw StateError('Unexpected notification route');
     }
     return ResponseBody.fromString(
       jsonEncode(body),
@@ -100,6 +125,34 @@ void main() {
       isTrue,
     );
     expect(adapter.requests.last.queryParameters, {'page': 1, 'pageSize': 20});
+  });
+  test(
+    'unread count and mark-read use authenticated user-scoped routes',
+    () async {
+      adapter.unreadCount = 4;
+      expect(await repository.getUnreadCount(), 4);
+      final marked = await repository.markAsRead('notification-1');
+      expect(marked.isRead, isTrue);
+      expect(adapter.requests.map((request) => request.method), [
+        'GET',
+        'PATCH',
+      ]);
+      expect(adapter.requests.map((request) => request.path), [
+        'notifications/unread-count',
+        'notifications/notification-1/read',
+      ]);
+      expect(
+        adapter.requests.every(
+          (request) => request.headers['Authorization'] == 'Bearer test-token',
+        ),
+        isTrue,
+      );
+    },
+  );
+  test('malformed unread counts fail explicitly', () async {
+    adapter.unreadCount = -1;
+    await expectLater(repository.getUnreadCount(), throwsFormatException);
+    expect(adapter.requests.single.path, 'notifications/unread-count');
   });
   test('pagination metadata must correspond to the request', () async {
     adapter.body = notificationsPageJson(

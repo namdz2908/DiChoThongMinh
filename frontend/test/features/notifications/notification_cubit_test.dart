@@ -84,6 +84,30 @@ void main() {
     expect(cubit.state.failure, isNull);
     await cubit.close();
   });
+  test('inbox counts unread and announces only notifications newer than its initial snapshot', () async {
+    final repo = TestNotificationsRepository();
+    final cubit = NotificationsInboxCubit(repo);
+    await cubit.refresh();
+    expect(cubit.state.unreadCount, 1);
+    expect(cubit.state.newNotification, isNull);
+
+    repo
+      ..records = [
+        NotificationRecord.fromJson(
+          notificationJson(id: 'notification-2', title: 'Danh sách được giao'),
+        ),
+        ...repo.records,
+      ]
+      ..unreadCount = 2;
+    await cubit.refresh();
+    expect(cubit.state.unreadCount, 2);
+    expect(cubit.state.newNotification?.id, 'notification-2');
+
+    cubit.clearNewNotification();
+    await cubit.refresh();
+    expect(cubit.state.newNotification, isNull);
+    await cubit.close();
+  });
   test(
     'pagination guards exhausted/loading pages and preserves applied filters',
     () async {

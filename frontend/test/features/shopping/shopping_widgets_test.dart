@@ -222,6 +222,25 @@ void main() {
     expect(repository.list.items, hasLength(1));
   });
   testWidgets(
+    'leader can change an existing list assignment from its edit form',
+    (tester) async {
+      final repository = TestShoppingRepository()
+        ..data['assignedToUserId'] = 'user-2';
+      await _open(
+        tester,
+        repository,
+        ShoppingListFormPage(membership: shoppingLeader, list: repository.list),
+      );
+      await _tap(tester, find.text('Minh').last);
+      await _tap(tester, find.text('Tính').last);
+      await _tap(tester, find.text('Lưu danh sách'));
+
+      expect(repository.calls, ['assign']);
+      expect(repository.lastAssignee, 'user-1');
+      expect(repository.list.assignedToUserId, 'user-1');
+    },
+  );
+  testWidgets(
     'Catalog supplies food/default unit and errors preserve the item form',
     (tester) async {
       final repository = TestShoppingRepository()

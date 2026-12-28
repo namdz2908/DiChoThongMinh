@@ -61,6 +61,7 @@ class _ListFormState extends State<_ListForm> {
     _budget = TextEditingController(text: list?.budgetAmount ?? '');
     _currency = TextEditingController(text: list?.currency ?? 'VND');
     _note = TextEditingController(text: list?.note ?? '');
+    _assignee = list?.assignedToUserId;
   }
 
   @override
@@ -91,26 +92,38 @@ class _ListFormState extends State<_ListForm> {
               list.budgetAmount != null &&
               shoppingScaledDecimal(budget, 2) ==
                   shoppingScaledDecimal(list.budgetAmount!, 2);
-      if (name == list.name &&
-          date == list.plannedDate &&
-          sameBudget &&
-          currency == list.currency &&
-          note == list.note) {
+      final assignmentChanged =
+          widget.membership.isLeader && _assignee != list.assignedToUserId;
+      final metadataChanged =
+          name != list.name ||
+          date != list.plannedDate ||
+          !sameBudget ||
+          currency != list.currency ||
+          note != list.note;
+      if (!metadataChanged && !assignmentChanged) {
         setState(() => _message = 'Chưa có thay đổi để lưu.');
         return;
       }
-      saved = await cubit.update(
-        list.id,
-        UpdateShoppingList(
-          name: name == list.name ? null : name,
-          plannedDate: date == list.plannedDate ? null : date,
-          currency: currency == list.currency ? null : currency,
-          budgetAmount: sameBudget
-              ? const ShoppingChange.unchanged()
-              : ShoppingChange.set(budget),
-          note: shoppingDiff(list.note, note),
-        ),
-      );
+      if (metadataChanged) {
+        saved = await cubit.update(
+          list.id,
+          UpdateShoppingList(
+            name: name == list.name ? null : name,
+            plannedDate: date == list.plannedDate ? null : date,
+            currency: currency == list.currency ? null : currency,
+            budgetAmount: sameBudget
+                ? const ShoppingChange.unchanged()
+                : ShoppingChange.set(budget),
+            note: shoppingDiff(list.note, note),
+          ),
+        );
+        if (!saved) return;
+      }
+      if (assignmentChanged) {
+        saved = await cubit.assign(list.id, _assignee);
+      } else {
+        saved = true;
+      }
     } else {
       saved = await cubit.create(
         CreateShoppingList(
@@ -233,8 +246,7 @@ class _ListFormState extends State<_ListForm> {
                               ? null
                               : 'Nhập ngày hợp lệ theo YYYY-MM-DD.',
                         ),
-                        if (widget.list == null &&
-                            widget.membership.isLeader) ...[
+                        if (widget.membership.isLeader) ...[
                           const SizedBox(height: 18),
                           ShoppingAssigneeField(
                             membership: widget.membership,
@@ -282,8 +294,7 @@ class _ListFormState extends State<_ListForm> {
                           decoration: const InputDecoration(
                             labelText: 'Ngân sách',
                             hintText: 'VD: 500000',
-                            helperText:
-                                'Tùy chọn; dùng dấu chấm, tối đa 2 số thập phân.',
+                            helperText: 'Tùy chọn; dùng dấu chấm, tối đa 2 số thập phân.',
                             helperStyle: helperStyle,
                             helperMaxLines: 2,
                           ),
@@ -315,7 +326,8 @@ class _ListFormState extends State<_ListForm> {
                           maxLines: 4,
                           decoration: const InputDecoration(
                             labelText: 'Ghi chú danh sách',
-                            hintText: 'VD: Ưu tiên chọn rau tươi, ít đóng gói...',
+                            hintText:
+                                'VD: Ưu tiên chọn rau tươi, ít đóng gói...',
                           ),
                         ),
                         if (_message != null) ...[

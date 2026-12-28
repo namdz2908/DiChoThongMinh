@@ -144,4 +144,24 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     }
     await load(query: state.query.atPage(page));
   }
+
+  Future<bool> markAsRead(String id) async {
+    if (isClosed) return false;
+    try {
+      await _repository.markAsRead(id);
+      await load();
+      return state.status != NotificationsStatus.failure;
+    } catch (error) {
+      if (isClosed) return false;
+      emit(
+        NotificationsState(
+          query: state.query,
+          status: NotificationsStatus.failure,
+          data: state.data,
+          failure: NotificationFailure.fromError(error),
+        ),
+      );
+      return false;
+    }
+  }
 }

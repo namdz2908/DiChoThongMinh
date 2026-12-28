@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../fridge/fridge_cubit.dart';
 import '../fridge/fridge_models.dart';
 import '../fridge/fridge_repository.dart';
+import '../notifications/notification_inbox_cubit.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -198,7 +199,17 @@ class _HomeContent extends StatelessWidget {
                 IconButton.filledTonal(
                   tooltip: 'Thông báo',
                   onPressed: onOpenNotifications,
-                  icon: const Icon(Icons.notifications_none_rounded),
+                  icon:
+                      BlocBuilder<
+                        NotificationsInboxCubit,
+                        NotificationInboxState
+                      >(
+                        builder: (context, state) => Badge(
+                          isLabelVisible: state.unreadCount > 0,
+                          smallSize: 9,
+                          child: const Icon(Icons.notifications_none_rounded),
+                        ),
+                      ),
                 ),
               ],
             ),

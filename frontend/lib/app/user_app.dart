@@ -73,6 +73,11 @@ class _UserAppState extends State<UserApp> {
                       UserCubit(context.read<UserRepository>())..load(),
                 ),
                 BlocProvider(
+                  create: (context) => NotificationsInboxCubit(
+                    context.read<NotificationsRepository>(),
+                  )..start(),
+                ),
+                BlocProvider(
                   create: (context) => GroupCubit(
                     context.read<GroupRepository>(),
                     currentUserId: user.id,
@@ -94,8 +99,30 @@ class UserShell extends StatefulWidget {
   State<UserShell> createState() => _UserShellState();
 }
 
-class _UserShellState extends State<UserShell> {
+class _UserShellState extends State<UserShell> with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final inbox = context.read<NotificationsInboxCubit>();
+    if (state == AppLifecycleState.resumed) {
+      inbox.resume();
+    } else {
+      inbox.pause();
+    }
+  }
 
   static const _destinations = [
     NavigationDestination(
@@ -121,48 +148,80 @@ class _UserShellState extends State<UserShell> {
   ];
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final useRail = constraints.maxWidth >= 720;
-      final body = _ShellContent(
-        index: _index,
-        onSelectIndex: (value) => setState(() => _index = value),
-      );
-      return Scaffold(
-        body: useRail
-            ? Row(
-                children: [
-                  NavigationRail(
-                    selectedIndex: _index,
-                    onDestinationSelected: (value) =>
-                        setState(() => _index = value),
-                    labelType: NavigationRailLabelType.all,
-                    destinations: _destinations
-                        .map(
-                          (item) => NavigationRailDestination(
-                            icon: item.icon,
-                            selectedIcon: item.selectedIcon,
-                            label: Text(item.label),
-                          ),
-                        )
-                        .toList(),
+  Widget build(BuildContext context) =>
+      BlocListener<NotificationsInboxCubit, NotificationInboxState>(
+        listenWhen: (previous, current) =>
+            current.newNotification != null &&
+            previous.newNotification?.id != current.newNotification?.id,
+        listener: (context, state) {
+          final notification = state.newNotification;
+          if (notification == null) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  notification.title.trim().isEmpty
+                      ? notification.body
+                      : notification.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                duration: const Duration(seconds: 6),
+                action: SnackBarAction(
+                  label: 'Xem',
+                  onPressed: () => _openNotifications(
+                    context,
+                    context.read<AuthCubit>().state.user?.id,
                   ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: body),
-                ],
-              )
-            : body,
-        bottomNavigationBar: useRail
-            ? null
-            : NavigationBar(
-                selectedIndex: _index,
-                onDestinationSelected: (value) =>
-                    setState(() => _index = value),
-                destinations: _destinations,
+                ),
               ),
+            );
+          context.read<NotificationsInboxCubit>().clearNewNotification();
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final useRail = constraints.maxWidth >= 720;
+            final body = _ShellContent(
+              index: _index,
+              onSelectIndex: (value) => setState(() => _index = value),
+            );
+            return Scaffold(
+              body: useRail
+                  ? Row(
+                      children: [
+                        NavigationRail(
+                          selectedIndex: _index,
+                          onDestinationSelected: (value) =>
+                              setState(() => _index = value),
+                          labelType: NavigationRailLabelType.all,
+                          destinations: _destinations
+                              .map(
+                                (item) => NavigationRailDestination(
+                                  icon: item.icon,
+                                  selectedIcon: item.selectedIcon,
+                                  label: Text(item.label),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: body),
+                      ],
+                    )
+                  : body,
+              bottomNavigationBar: useRail
+                  ? null
+                  : NavigationBar(
+                      selectedIndex: _index,
+                      onDestinationSelected: (value) =>
+                          setState(() => _index = value),
+                      destinations: _destinations,
+                    ),
+            );
+          },
+        ),
       );
-    },
-  );
 }
 
 class _ShellContent extends StatelessWidget {
@@ -256,10 +315,13 @@ class _ShellContent extends StatelessWidget {
   }
 }
 
-void _openNotifications(BuildContext context, String userId) {
-  Navigator.of(context).push(
+Future<void> _openNotifications(BuildContext context, String? userId) async {
+  await Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => NotificationsPage(userId: userId)),
   );
+  if (context.mounted) {
+    await context.read<NotificationsInboxCubit>().refresh();
+  }
 }
 
 void _openMealPlans(BuildContext context, String userId, String groupId) {
@@ -423,11 +485,7 @@ class _MorePage extends StatelessWidget {
                   icon: Icons.notifications_outlined,
                   title: 'Thông báo',
                   subtitle: 'Cập nhật về nhóm và thực phẩm',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NotificationsPage(userId: user?.id),
-                    ),
-                  ),
+                  onTap: () => _openNotifications(context, user?.id),
                 ),
                 const Divider(height: 1, indent: 56),
                 _MenuTile(
@@ -569,9 +627,8 @@ class _FeatureCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     subtitle,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.muted),
                   ),
                 ],
               ),
